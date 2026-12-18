@@ -24,7 +24,7 @@ namespace launcher
                        PatternFormatterOptions const&     f,
                        LogLevel                           t)
     {
-      Logger* l (Frontend::create_or_get_logger (n, s, f, quill::ClockSourceType::System));
+      Logger* l (Frontend::create_or_get_logger (n, s, f, quill::ClockSource::system ()));
       l->set_log_level (t);
       return l;
     }
@@ -64,7 +64,7 @@ namespace launcher
     Logger* l (Frontend::create_or_get_logger ("launcher",
                                                {cs, fs},
                                                pf,
-                                               quill::ClockSourceType::System));
+                                               quill::ClockSource::system ()));
 
     l->set_log_level (LogLevel::TraceL3);
 
