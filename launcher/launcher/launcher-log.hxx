@@ -67,7 +67,8 @@ namespace launcher
                                                                                \
           if (q && q->should_log_statement (L))                                \
           {                                                                    \
-            quill::log (q, "", L, f, l, static_cast<A&&> (a)...);              \
+            quill::log<quill::Logger, A...> (                                  \
+              q, L, f, static_cast<A&&> (a)..., l);                            \
           }                                                                    \
         }                                                                      \
       }                                                                        \
