@@ -433,8 +433,7 @@ namespace launcher
     co_await http_.download (ui.asset_url,
                               t.string (),
                               cb,
-                              nullopt,
-                              0);
+                              nullopt);
 
     launcher::log::debug (categories::update{}, "archive download complete: {}", t.string ());
     co_return t;

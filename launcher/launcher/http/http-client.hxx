@@ -125,7 +125,7 @@ namespace launcher
     //
     // If resume_from is specified, request the remainder of the file
     // starting from this offset and append it to the target. Otherwise,
-    // overwrite the target. A rate limit of 0 means no limit.
+    // overwrite the target.
     //
     // Throw http_status_error if the status is neither 200 nor 206.
     //
@@ -133,8 +133,7 @@ namespace launcher
     download (std::string url,
               std::filesystem::path target_path,
               progress_callback progress = nullptr,
-              std::optional<std::uint64_t> resume_from = std::nullopt,
-              std::uint64_t rate_limit_bytes_per_second = 0);
+              std::optional<std::uint64_t> resume_from = std::nullopt);
 
   private:
     asio::awaitable<http_response>
@@ -145,7 +144,6 @@ namespace launcher
                    std::filesystem::path target_path,
                    progress_callback progress,
                    std::optional<std::uint64_t> resume_from,
-                   std::uint64_t rate_limit_bytes_per_second,
                    std::uint8_t redirect_count);
 
     asio::awaitable<http_response>

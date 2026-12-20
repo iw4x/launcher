@@ -157,7 +157,7 @@ try
     m.archives.push_back (move (a));
   }
 
-  download_coordinator dc (ioc);
+  download_coordinator dc (ioc, 1, http_client_traits ());
   progress_coordinator pc (ioc);
   cache_coordinator cc (d);
 

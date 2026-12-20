@@ -784,11 +784,10 @@ namespace launcher
   download (string u,
             fs::path f,
             progress_callback cb,
-            optional<uint64_t> rs,
-            uint64_t rl)
+            optional<uint64_t> rs)
   {
     validate_proxy_url (session_.traits ().proxy_url);
-    co_return co_await download_impl (u, f, cb, rs, rl, 0);
+    co_return co_await download_impl (u, f, cb, rs, 0);
   }
 
   asio::awaitable<uint64_t> http_client::
@@ -796,10 +795,8 @@ namespace launcher
                  fs::path f,
                  progress_callback cb,
                  optional<uint64_t> rs,
-                 uint64_t rl,
                  uint8_t rc)
   {
-    using namespace chrono;
     using parser = http_beast::response_parser<http_beast::buffer_body>;
 
     const auto& t (session_.traits ());
@@ -871,7 +868,7 @@ namespace launcher
         {
           os.close ();
           co_return co_await download_impl (
-            string (loc), f, cb, rs, rl, rc + 1);
+            string (loc), f, cb, rs, rc + 1);
         }
       }
 
@@ -885,9 +882,6 @@ namespace launcher
       char db[download_buffer_size];
       ps.get ().body ().data = db;
       ps.get ().body ().size = sizeof (db);
-
-      auto start (steady_clock::now ());
-      uint64_t tr (0);
 
       while (!ps.is_done ())
       {
@@ -905,33 +899,9 @@ namespace launcher
         {
           os.write (db, n);
           off += n;
-          tr += n;
 
           if (cb)
             cb (off, tot);
-
-          // Sleep until we are back under the rate limit, measured over
-          // windows of about a second.
-          //
-          if (rl > 0)
-          {
-            auto now (steady_clock::now ());
-            auto el (duration_cast<milliseconds> (now - start));
-            milliseconds ex (
-              static_cast<milliseconds::rep> ((tr * 1000) / rl));
-
-            if (el < ex)
-            {
-              asio::steady_timer tm (c, ex - el);
-              co_await tm.async_wait (asio::use_awaitable);
-            }
-
-            if (el >= seconds (1))
-            {
-              start = now;
-              tr = 0;
-            }
-          }
 
           ps.get ().body ().data = db;
           ps.get ().body ().size = sizeof (db);
