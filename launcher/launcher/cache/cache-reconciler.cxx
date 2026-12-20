@@ -54,9 +54,9 @@ namespace launcher
     : db_ (db),
       root_ (fs::weakly_canonical (r))
   {
-    launcher::log::trace_l2 (categories::cache {},
-                             "initialized reconciler with root: {}",
-                             root_.string ());
+    LOG_TRACE_L2 (logger (),
+                  "initialized reconciler with root: {}",
+                  root_.string ());
   }
 
   bool reconciler::
@@ -66,11 +66,11 @@ namespace launcher
 
     bool o (!v || v->tag () != t);
 
-    launcher::log::debug (categories::cache {},
-                          "component {} outdated check vs '{}': {}",
-                          static_cast<int> (c),
-                          t,
-                          o);
+    LOG_DEBUG (logger (),
+               "component {} outdated check vs '{}': {}",
+               static_cast<int> (c),
+               t,
+               o);
     return o;
   }
 
@@ -89,9 +89,9 @@ namespace launcher
     //
     if (!exists_quiet (p))
     {
-      launcher::log::trace_l3 (categories::cache {},
-                               "stat: file missing from disk: {}",
-                               p.string ());
+      LOG_TRACE_L3 (logger (),
+                    "stat: file missing from disk: {}",
+                    p.string ());
       return file_state::missing;
     }
 
@@ -100,24 +100,24 @@ namespace launcher
     //
     if (!match (p, f))
     {
-      launcher::log::trace_l3 (categories::cache {},
-                               "stat: file metadata stale: {}",
-                               p.string ());
+      LOG_TRACE_L3 (logger (),
+                    "stat: file metadata stale: {}",
+                    p.string ());
       return file_state::stale;
     }
 
-    launcher::log::trace_l3 (categories::cache {},
-                             "stat: file valid: {}",
-                             p.string ());
+    LOG_TRACE_L3 (logger (),
+                  "stat: file valid: {}",
+                  p.string ());
     return file_state::valid;
   }
 
   vector<pair<cached_file, file_state>> reconciler::
   audit (component_type c) const
   {
-    launcher::log::info (categories::cache {},
-                         "starting heavy audit for component {}",
-                         static_cast<int> (c));
+    LOG_INFO (logger (),
+              "starting heavy audit for component {}",
+              static_cast<int> (c));
 
     auto fs (db_.files (c));
     vector<pair<cached_file, file_state>> r;
@@ -129,10 +129,10 @@ namespace launcher
       r.emplace_back (f, stat (p, f));
     }
 
-    launcher::log::debug (categories::cache {},
-                          "audit complete for component {}, checked {} files",
-                          static_cast<int> (c),
-                          r.size ());
+    LOG_DEBUG (logger (),
+               "audit complete for component {}, checked {} files",
+               static_cast<int> (c),
+               r.size ());
     return r;
   }
 
@@ -166,8 +166,8 @@ namespace launcher
       if (n == 0)
         n = 4;
 
-      launcher::log::trace_l2 (
-        categories::cache {},
+      LOG_TRACE_L2 (
+        logger (),
         "spinning up thread pool with {} workers for {} hash tasks",
         n,
         ts.size ());
@@ -197,8 +197,8 @@ namespace launcher
               }
               else
               {
-                launcher::log::debug (
-                  categories::cache {},
+                LOG_DEBUG (
+                  logger (),
                   "hash mismatch for {}: expected '{}', got '{}'",
                   t.p.string (),
                   expected.string (),
@@ -212,17 +212,17 @@ namespace launcher
           }
           catch (const exception& e)
           {
-            launcher::log::warning (categories::cache {},
-                                    "exception during parallel hash for {}: {}",
-                                    t.p.string (),
-                                    e.what ());
+            LOG_WARNING (logger (),
+                         "exception during parallel hash for {}: {}",
+                         t.p.string (),
+                         e.what ());
             t.m = false;
             t.err = e.what ();
           }
           catch (...)
           {
-            launcher::log::warning (
-              categories::cache {},
+            LOG_WARNING (
+              logger (),
               "unknown exception during parallel hash for {}",
               t.p.string ());
             t.m = false;
@@ -235,16 +235,16 @@ namespace launcher
 
       l.wait ();
       pl.join ();
-      launcher::log::trace_l2 (categories::cache {},
-                               "all hash tasks completed");
+      LOG_TRACE_L2 (logger (),
+                    "all hash tasks completed");
     }
   }
 
   vector<reconcile_item> reconciler::
   plan (const manifest& m, component_type c, const string& v)
   {
-    launcher::log::trace_l1 (
-      categories::cache {},
+    LOG_TRACE_L1 (
+      logger (),
       "generating reconcile plan for component {} (target version {})",
       static_cast<int> (c),
       v);
@@ -272,9 +272,9 @@ namespace launcher
               make_move_iterator (fs.begin ()),
               make_move_iterator (fs.end ()));
 
-    launcher::log::info (categories::cache {},
-                         "reconcile plan generated with {} items",
-                         r.size ());
+    LOG_INFO (logger (),
+              "reconcile plan generated with {} items",
+              r.size ());
     return r;
   }
 
@@ -284,9 +284,9 @@ namespace launcher
                  const string& v,
                  const cache_map& cm)
   {
-    launcher::log::trace_l2 (categories::cache {},
-                             "planning {} archives",
-                             as.size ());
+    LOG_TRACE_L2 (logger (),
+                  "planning {} archives",
+                  as.size ());
     vector<reconcile_item> r;
 
     struct link_info { size_t i; fs::path p; string h; string k; uint64_t es; };
@@ -334,8 +334,8 @@ namespace launcher
             uint64_t ds (size_quiet (p));
             if (f.size != 0 && ds != f.size)
             {
-              launcher::log::trace_l3 (
-                categories::cache {},
+              LOG_TRACE_L3 (
+                logger (),
                 "size mismatch for {}: expected {}, got {}",
                 p.string (), f.size, ds);
               s.ok = false;
@@ -347,8 +347,8 @@ namespace launcher
           }
           else
           {
-            launcher::log::trace_l3 (
-              categories::cache {},
+            LOG_TRACE_L3 (
+              logger (),
               "exploded archive {} inner file missing or stale without hash: {}",
               a.name,
               p.string ());
@@ -375,8 +375,8 @@ namespace launcher
         {
           if (it != cm.end ())
           {
-            launcher::log::trace_l3 (
-              categories::cache {},
+            LOG_TRACE_L3 (
+              logger (),
               "blob archive {} version mismatch or stale, checking hash",
               a.name);
           }
@@ -386,8 +386,8 @@ namespace launcher
           uint64_t ds (size_quiet (p));
           if (a.size != 0 && ds != a.size)
           {
-            launcher::log::trace_l3 (
-              categories::cache {},
+            LOG_TRACE_L3 (
+              logger (),
               "blob archive {} size mismatch: expected {}, got {}",
               a.name, a.size, ds);
             s.dl = true;
@@ -399,9 +399,9 @@ namespace launcher
         }
         else
         {
-          launcher::log::trace_l3 (categories::cache {},
-                                   "blob archive {} missing from disk/db or missing hash",
-                                   a.name);
+          LOG_TRACE_L3 (logger (),
+                        "blob archive {} missing from disk/db or missing hash",
+                        a.name);
           s.dl = true;
         }
       }
@@ -434,15 +434,15 @@ namespace launcher
 
         if (t.m)
         {
-          launcher::log::trace_l3 (categories::cache {},
-                                   "adopting existing file into db: {}",
-                                   l.k);
+          LOG_TRACE_L3 (logger (),
+                        "adopting existing file into db: {}",
+                        l.k);
           adoptions.emplace_back (l.k, t.mt, v, c, t.s, l.h);
         }
         else
         {
-          launcher::log::debug (
-            categories::cache {},
+          LOG_DEBUG (
+            logger (),
             "hash mismatch for {}, invalidating parent archive",
             l.p.string ());
           ss[l.i].ok = false;
@@ -456,9 +456,9 @@ namespace launcher
 
         if (t.m)
         {
-          launcher::log::trace_l3 (categories::cache {},
-                                   "adopting existing blob archive into db: {}",
-                                   f.k);
+          LOG_TRACE_L3 (logger (),
+                        "adopting existing blob archive into db: {}",
+                        f.k);
           adoptions.emplace_back (f.k, t.mt, v, c, t.s, f.h);
           s.skip = true;
         }
@@ -498,9 +498,9 @@ namespace launcher
         ri.component = c;
         ri.version = v;
 
-        launcher::log::trace_l3 (categories::cache {},
-                                 "archive item added to reconcile plan: {}",
-                                 ri.path);
+        LOG_TRACE_L3 (logger (),
+                      "archive item added to reconcile plan: {}",
+                      ri.path);
         r.push_back (move (ri));
       }
     }
@@ -514,9 +514,9 @@ namespace launcher
               const string& v,
               const cache_map& cm)
   {
-    launcher::log::trace_l2 (categories::cache {},
-                             "planning {} standalone files",
-                             fs.size ());
+    LOG_TRACE_L2 (logger (),
+                  "planning {} standalone files",
+                  fs.size ());
     vector<reconcile_item> r;
 
     struct file_entry
@@ -554,8 +554,8 @@ namespace launcher
       {
         if (it != cm.end ())
         {
-          launcher::log::trace_l3 (
-            categories::cache {},
+          LOG_TRACE_L3 (
+            logger (),
             "file {} version mismatch or stale, checking hash",
             f.path);
         }
@@ -565,8 +565,8 @@ namespace launcher
         uint64_t ds (size_quiet (p));
         if (f.size != 0 && ds != f.size)
         {
-          launcher::log::trace_l3 (
-            categories::cache {},
+          LOG_TRACE_L3 (
+            logger (),
             "file {} size mismatch: expected {}, got {}",
             f.path, f.size, ds);
           to_download.push_back (mi);
@@ -580,15 +580,15 @@ namespace launcher
       {
         if (it == cm.end ())
         {
-          launcher::log::trace_l3 (categories::cache {},
-                                   "file {} missing from disk and db",
-                                   f.path);
+          LOG_TRACE_L3 (logger (),
+                        "file {} missing from disk and db",
+                        f.path);
         }
         else
         {
-          launcher::log::trace_l3 (categories::cache {},
-                                   "file {} missing from disk or missing hash",
-                                   f.path);
+          LOG_TRACE_L3 (logger (),
+                        "file {} missing from disk or missing hash",
+                        f.path);
         }
         to_download.push_back (mi);
       }
@@ -618,16 +618,16 @@ namespace launcher
 
         if (t.m)
         {
-          launcher::log::trace_l3 (
-            categories::cache {},
+          LOG_TRACE_L3 (
+            logger (),
             "file {} matches expected hash, adopting to db",
             fs[e.mi].path);
           adoptions.emplace_back (e.k, t.mt, v, c, t.s, e.h);
         }
         else
         {
-          launcher::log::debug (
-            categories::cache {},
+          LOG_DEBUG (
+            logger (),
             "hash mismatch on adoption attempt for {}: expected '{}'",
             fs[e.mi].path, e.h);
           to_download.push_back (e.mi);
@@ -652,9 +652,9 @@ namespace launcher
       ri.version = v;
       r.push_back (move (ri));
 
-      launcher::log::trace_l3 (categories::cache {},
-                               "file item added to reconcile plan: {}",
-                               ri.path);
+      LOG_TRACE_L3 (logger (),
+                    "file item added to reconcile plan: {}",
+                    ri.path);
     }
 
     return r;
@@ -665,9 +665,9 @@ namespace launcher
   {
     if (!exists_quiet (p))
     {
-      launcher::log::warning (categories::cache {},
-                              "attempted to track non-existent file: {}",
-                              p.string ());
+      LOG_WARNING (logger (),
+                   "attempted to track non-existent file: {}",
+                   p.string ());
       return;
     }
 
@@ -676,33 +676,33 @@ namespace launcher
     //
     try
     {
-      launcher::log::trace_l3 (categories::cache {},
-                               "tracking file: {}",
-                               p.string ());
+      LOG_TRACE_L3 (logger (),
+                    "tracking file: {}",
+                    p.string ());
       db_.store (
         cached_file (key (p), get_file_mtime (p), v, c, fs::file_size (p), h));
     }
     catch (const exception& e)
     {
-      launcher::log::warning (categories::cache {},
-                              "exception tracking file {}: {}",
-                              p.string (),
-                              e.what ());
+      LOG_WARNING (logger (),
+                   "exception tracking file {}: {}",
+                   p.string (),
+                   e.what ());
     }
     catch (...)
     {
-      launcher::log::warning (categories::cache {},
-                              "unknown exception tracking file {}",
-                              p.string ());
+      LOG_WARNING (logger (),
+                   "unknown exception tracking file {}",
+                   p.string ());
     }
   }
 
   void reconciler::
   track (const vector<fs::path>& ps, component_type c, const string& v)
   {
-    launcher::log::trace_l2 (categories::cache {},
-                             "batch tracking {} files",
-                             ps.size ());
+    LOG_TRACE_L2 (logger (),
+                  "batch tracking {} files",
+                  ps.size ());
     vector<cached_file> cfs;
     cfs.reserve (ps.size ());
 
@@ -728,9 +728,9 @@ namespace launcher
     //
     if (!cfs.empty ())
     {
-      launcher::log::trace_l3 (categories::cache {},
-                               "storing {} stat'd files to db",
-                               cfs.size ());
+      LOG_TRACE_L3 (logger (),
+                    "storing {} stat'd files to db",
+                    cfs.size ());
       db_.store (cfs);
     }
   }
@@ -738,28 +738,28 @@ namespace launcher
   void reconciler::
   stamp (component_type c, const string& t)
   {
-    launcher::log::info (categories::cache {},
-                         "stamping component {} with version tag {}",
-                         static_cast<int> (c),
-                         t);
+    LOG_INFO (logger (),
+              "stamping component {} with version tag {}",
+              static_cast<int> (c),
+              t);
     db_.version (c, t);
   }
 
   void reconciler::
   forget (const fs::path& p)
   {
-    launcher::log::trace_l3 (categories::cache {},
-                             "forgetting file from db: {}",
-                             p.string ());
+    LOG_TRACE_L3 (logger (),
+                  "forgetting file from db: {}",
+                  p.string ());
     db_.erase (key (p));
   }
 
   vector<string> reconciler::
   clean (const manifest& m, component_type c)
   {
-    launcher::log::info (categories::cache {},
-                         "cleaning orphaned files for component {}",
-                         static_cast<int> (c));
+    LOG_INFO (logger (),
+              "cleaning orphaned files for component {}",
+              static_cast<int> (c));
 
     vector<string> os;
     vector<string> es;
@@ -805,14 +805,14 @@ namespace launcher
         os.push_back (f.path ());
     }
 
-    launcher::log::debug (categories::cache {},
-                          "found {} orphaned database entries",
-                          os.size ());
+    LOG_DEBUG (logger (),
+               "found {} orphaned database entries",
+               os.size ());
 
     if (auto_prune && !os.empty ())
     {
-      launcher::log::trace_l2 (categories::cache {},
-                               "auto-pruning orphans from db");
+      LOG_TRACE_L2 (logger (),
+                    "auto-pruning orphans from db");
       db_.erase (os);
     }
 
@@ -839,10 +839,10 @@ namespace launcher
     //
     string r (p.lexically_normal ().string ());
 
-    launcher::log::trace_l3 (categories::cache {},
-                             "generated key for path {}: {}",
-                             p.string (),
-                             r);
+    LOG_TRACE_L3 (logger (),
+                  "generated key for path {}: {}",
+                  p.string (),
+                  r);
     return r;
   }
 
@@ -851,8 +851,8 @@ namespace launcher
   {
     try
     {
-      launcher::log::trace_l3 (
-        categories::cache {},
+      LOG_TRACE_L3 (
+        logger (),
         "matching file {} (expected mtime: {}, size: {})",
         p.string (),
         f.mtime (),
@@ -863,30 +863,30 @@ namespace launcher
       //
       if (get_file_mtime (p) != f.mtime ())
       {
-        launcher::log::trace_l3 (categories::cache {},
-                                 "mtime mismatch for {}",
-                                 p.string ());
+        LOG_TRACE_L3 (logger (),
+                      "mtime mismatch for {}",
+                      p.string ());
         return false;
       }
 
-      launcher::log::trace_l3 (categories::cache {},
-                               "match found for {}",
-                               p.string ());
+      LOG_TRACE_L3 (logger (),
+                    "match found for {}",
+                    p.string ());
       return true;
     }
     catch (const exception& e)
     {
-      launcher::log::warning (categories::cache {},
-                              "exception during match for {}: {}",
-                              p.string (),
-                              e.what ());
+      LOG_WARNING (logger (),
+                   "exception during match for {}: {}",
+                   p.string (),
+                   e.what ());
       return false;
     }
     catch (...)
     {
-      launcher::log::warning (categories::cache {},
-                              "unknown exception during match for {}",
-                              p.string ());
+      LOG_WARNING (logger (),
+                   "unknown exception during match for {}",
+                   p.string ());
       return false;
     }
   }

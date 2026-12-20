@@ -21,28 +21,6 @@ namespace launcher
 {
   namespace
   {
-    // Log in the shortcut category.
-    //
-    constexpr auto
-    info ([] (auto&&... a)
-    {
-      log::info (categories::shortcut (), std::forward<decltype (a)> (a)...);
-    });
-
-    constexpr auto
-    warning ([] (auto&&... a)
-    {
-      log::warning (categories::shortcut (),
-                    std::forward<decltype (a)> (a)...);
-    });
-
-    constexpr auto
-    trace_l2 ([] (auto&&... a)
-    {
-      log::trace_l2 (categories::shortcut (),
-                     std::forward<decltype (a)> (a)...);
-    });
-
     constexpr shortcut_scope scopes[] =
     {
       shortcut_scope::desktop,
@@ -225,7 +203,8 @@ namespace launcher
       }
       catch (const exception& e)
       {
-        warning ("failed to write artwork for {}: {}", s.name, e.what ());
+        LOG_WARNING (logger (),
+                     "failed to write artwork for {}: {}", s.name, e.what ());
       }
 
       ss.push_back (std::move (s));
@@ -241,31 +220,34 @@ namespace launcher
         try
         {
           if (retire (s, c))
-            info ("removed stale {} shortcut for {}", to_string (c), s.name);
+            LOG_INFO (logger (),
+                      "removed stale {} shortcut for {}", to_string (c), s.name);
         }
         catch (const exception& e)
         {
-          warning ("failed to remove stale {} shortcut for {}: {}",
-                   to_string (c),
-                   s.name,
-                   e.what ());
+          LOG_WARNING (logger (),
+                       "failed to remove stale {} shortcut for {}: {}",
+                       to_string (c),
+                       s.name,
+                       e.what ());
         }
 
         try
         {
           if (shortcut_writer::write (s, c))
-            info ("updated {} shortcut for {}", to_string (c), s.name);
+            LOG_INFO (logger (),
+                      "updated {} shortcut for {}", to_string (c), s.name);
           else
-            trace_l2 ("{} shortcut for {} is up to date",
-                      to_string (c),
-                      s.name);
+            LOG_TRACE_L2 (logger (), "{} shortcut for {} is up to date",
+                          to_string (c),
+                          s.name);
         }
         catch (const exception& e)
         {
-          warning ("failed to update {} shortcut for {}: {}",
-                   to_string (c),
-                   s.name,
-                   e.what ());
+          LOG_WARNING (logger (), "failed to update {} shortcut for {}: {}",
+                       to_string (c),
+                       s.name,
+                       e.what ());
         }
       }
     }
@@ -286,40 +268,45 @@ namespace launcher
       switch (t)
       {
       case steam_status::updated:
-        info ("updated steam library entries");
+        LOG_INFO (logger (), "updated steam library entries");
         break;
 
       case steam_status::restarted:
-        info ("updated steam library entries; steam was closed and "
-              "reopened, since it writes its own copy of the list out as "
-              "it exits and would otherwise have undone the change");
+        LOG_INFO (logger (),
+                  "updated steam library entries; steam was closed and "
+                  "reopened, since it writes its own copy of the list out as "
+                  "it exits and would otherwise have undone the change");
         break;
 
       case steam_status::running:
-        warning ("steam would not close, so its library entries were left "
-                 "alone; close steam and run the launcher again to add "
-                 "them");
+        LOG_WARNING (logger (),
+                     "steam would not close, so its library entries were left "
+                     "alone; close steam and run the launcher again to add "
+                     "them");
         break;
 
       case steam_status::parent:
-        info ("steam started the launcher and closing it would close the "
-              "launcher as well, so its library entries were left alone; run "
-              "the launcher outside steam to add them");
+        LOG_INFO (logger (),
+                  "steam started the launcher and closing it would close the "
+                  "launcher as well, so its library entries were left alone; run "
+                  "the launcher outside steam to add them");
         break;
 
       case steam_status::unreadable:
-        warning ("steam's shortcut list is in a form this launcher does not "
-                 "recognize and was left untouched");
+        LOG_WARNING (logger (),
+                     "steam's shortcut list is in a form this launcher does not "
+                     "recognize and was left untouched");
         break;
 
       default:
-        trace_l2 ("steam library entries: {}", to_string (t));
+        LOG_TRACE_L2 (logger (), "steam library entries: {}", to_string (t));
         break;
       }
     }
     catch (const exception& e)
     {
-      warning ("failed to update steam library entries: {}", e.what ());
+      LOG_WARNING (logger (),
+                   "failed to update steam library entries: {}", e.what ());
     }
   }
 }

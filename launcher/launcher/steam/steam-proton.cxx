@@ -99,12 +99,14 @@ namespace launcher
   bool
   is_steam_deck ()
   {
-    launcher::log::trace_l3 (categories::steam{}, "checking if system is steam deck via /etc/os-release");
+    LOG_TRACE_L3 (logger (),
+                  "checking if system is steam deck via /etc/os-release");
     ifstream f ("/etc/os-release");
 
     if (!f.is_open ())
     {
-      launcher::log::trace_l3 (categories::steam{}, "failed to open /etc/os-release, assuming standard desktop");
+      LOG_TRACE_L3 (logger (),
+                    "failed to open /etc/os-release, assuming standard desktop");
       return false;
     }
 
@@ -116,15 +118,15 @@ namespace launcher
       {
         bool is_deck (l.find ("steamos") != string::npos);
         if (is_deck)
-          launcher::log::info (categories::steam{}, "steam deck environment (steamos) detected");
+          LOG_INFO (logger (), "steam deck environment (steamos) detected");
         else
-          launcher::log::trace_l3 (categories::steam{}, "os id is '{}', not steamos", l);
+          LOG_TRACE_L3 (logger (), "os id is '{}', not steamos", l);
 
         return is_deck;
       }
     }
 
-    launcher::log::trace_l3 (categories::steam{}, "no matching OS ID found in /etc/os-release");
+    LOG_TRACE_L3 (logger (), "no matching OS ID found in /etc/os-release");
     return false;
   }
 
@@ -133,7 +135,7 @@ namespace launcher
   static bool
   _pgrep_is_steam_running ()
   {
-    launcher::log::trace_l3 (categories::steam{}, "checking if steam is running via pgrep");
+    LOG_TRACE_L3 (logger (), "checking if steam is running via pgrep");
 
     asio::io_context ctx;
     bp::process c (ctx,
@@ -143,7 +145,8 @@ namespace launcher
 
     bool running (c.wait () == 0);
 
-    launcher::log::trace_l3 (categories::steam{}, "pgrep check finished, steam running: {}", running);
+    LOG_TRACE_L3 (logger (),
+                  "pgrep check finished, steam running: {}", running);
     return running;
   }
 
@@ -153,7 +156,7 @@ namespace launcher
   map<string, string> proton_environment::
   build_env_map () const
   {
-    launcher::log::trace_l2 (categories::steam{}, "building proton environment map");
+    LOG_TRACE_L2 (logger (), "building proton environment map");
     map<string, string> env;
 
     // Proton names its log after the game id (steam-10190.log).
@@ -167,15 +170,18 @@ namespace launcher
     env["STEAM_COMPAT_DATA_PATH"] = compatdata_path.string ();
     env["STEAM_COMPAT_CLIENT_INSTALL_PATH"] = client_install_path.string ();
 
-    launcher::log::trace_l3 (categories::steam{}, "STEAM_COMPAT_DATA_PATH = {}", env["STEAM_COMPAT_DATA_PATH"]);
-    launcher::log::trace_l3 (categories::steam{}, "STEAM_COMPAT_CLIENT_INSTALL_PATH = {}", env["STEAM_COMPAT_CLIENT_INSTALL_PATH"]);
+    LOG_TRACE_L3 (logger (),
+                  "STEAM_COMPAT_DATA_PATH = {}", env["STEAM_COMPAT_DATA_PATH"]);
+    LOG_TRACE_L3 (logger (),
+                  "STEAM_COMPAT_CLIENT_INSTALL_PATH = {}", env["STEAM_COMPAT_CLIENT_INSTALL_PATH"]);
 
     // On the Steam Deck we make the game large address aware since it can
     // otherwise run out of its 32-bit address space.
     //
     if (is_steam_deck ())
     {
-      launcher::log::trace_l3 (categories::steam{}, "applying PROTON_FORCE_LARGE_ADDRESS_AWARE=1 for steam deck");
+      LOG_TRACE_L3 (logger (),
+                    "applying PROTON_FORCE_LARGE_ADDRESS_AWARE=1 for steam deck");
       env["PROTON_FORCE_LARGE_ADDRESS_AWARE"] = "1";
     }
 
@@ -190,13 +196,13 @@ namespace launcher
     : force_steam_runtime_(force_steam_runtime),
       ioc_ (ioc)
   {
-    launcher::log::trace_l2 (categories::steam{}, "initialized proton_manager");
+    LOG_TRACE_L2 (logger (), "initialized proton_manager");
   }
 
   optional<string> proton_manager::
   parse_version (const string& name)
   {
-    launcher::log::trace_l3 (categories::steam{}, "parsing proton version from name: {}", name);
+    LOG_TRACE_L3 (logger (), "parsing proton version from name: {}", name);
 
     // Valve isn't exactly consistent with naming. We see things like:
     // - "Proton 9.0"
@@ -211,7 +217,7 @@ namespace launcher
     if (regex_search (name, m, re) && m.size () > 1)
     {
       string v (m[1].str ());
-      launcher::log::trace_l3 (categories::steam{}, "extracted numeric proton version: {}", v);
+      LOG_TRACE_L3 (logger (), "extracted numeric proton version: {}", v);
       return v;
     }
 
@@ -220,11 +226,11 @@ namespace launcher
     //
     if (name.find ("Experimental") != string::npos)
     {
-      launcher::log::trace_l3 (categories::steam{}, "detected experimental proton version");
+      LOG_TRACE_L3 (logger (), "detected experimental proton version");
       return string ("experimental");
     }
 
-    launcher::log::trace_l3 (categories::steam{}, "could not parse version from name: {}", name);
+    LOG_TRACE_L3 (logger (), "could not parse version from name: {}", name);
     return nullopt;
   }
 
@@ -304,11 +310,13 @@ namespace launcher
     vector<proton_version> r;
 
     fs::path common (steam_path / "steamapps" / "common");
-    launcher::log::trace_l1 (categories::steam{}, "scanning for proton versions in {}", common.string ());
+    LOG_TRACE_L1 (logger (),
+                  "scanning for proton versions in {}", common.string ());
 
     if (!fs::exists (common))
     {
-      launcher::log::warning (categories::steam{}, "steamapps/common directory does not exist: {}", common.string ());
+      LOG_WARNING (logger (),
+                   "steamapps/common directory does not exist: {}", common.string ());
       co_return r;
     }
 
@@ -326,14 +334,16 @@ namespace launcher
         if (name.find ("Proton") != 0)
           continue;
 
-        launcher::log::trace_l3 (categories::steam{}, "probing potential proton directory: {}", name);
+        LOG_TRACE_L3 (logger (),
+                      "probing potential proton directory: {}", name);
 
         // Verify it's actually a Proton install by looking for the script.
         //
         fs::path bin (entry.path () / "proton");
         if (!fs::exists (bin))
         {
-          launcher::log::trace_l3 (categories::steam{}, "skipping {}, no proton script found at {}", name, bin.string ());
+          LOG_TRACE_L3 (logger (),
+                        "skipping {}, no proton script found at {}", name, bin.string ());
           continue;
         }
 
@@ -345,7 +355,8 @@ namespace launcher
         auto v (parse_version (name));
         pv.version = v ? *v : name; // Fall back to the name.
 
-        launcher::log::debug (categories::steam{}, "found valid proton installation: {} (version: {})", pv.name, pv.version);
+        LOG_DEBUG (logger (),
+                   "found valid proton installation: {} (version: {})", pv.name, pv.version);
         r.push_back (move (pv));
       }
     }
@@ -354,32 +365,33 @@ namespace launcher
       // If we can't read the directory (permissions?), log and return what
       // we have found so far.
       //
-      launcher::log::error (categories::steam{}, "failed to scan for Proton: {}", e.what ());
+      LOG_ERROR (logger (), "failed to scan for Proton: {}", e.what ());
     }
 
     // Sort best first.
     //
     sort (r.begin (), r.end (), version_compare);
 
-    launcher::log::info (categories::steam{}, "detected {} valid proton versions", r.size ());
+    LOG_INFO (logger (), "detected {} valid proton versions", r.size ());
     co_return r;
   }
 
   asio::awaitable<optional<proton_version>> proton_manager::
   find_best_proton (fs::path steam_path)
   {
-    launcher::log::trace_l2 (categories::steam{}, "finding best proton version from {}", steam_path.string ());
+    LOG_TRACE_L2 (logger (),
+                  "finding best proton version from {}", steam_path.string ());
     auto vs (co_await detect_proton_versions (steam_path));
 
     if (vs.empty ())
     {
-      launcher::log::warning (categories::steam{}, "no proton versions found");
+      LOG_WARNING (logger (), "no proton versions found");
       co_return nullopt;
     }
 
     // Since we sorted them, the first one is our best bet.
     //
-    launcher::log::info (categories::steam{}, "selected best proton version: {}", vs.front ().name);
+    LOG_INFO (logger (), "selected best proton version: {}", vs.front ().name);
     co_return vs.front ();
   }
 
@@ -388,7 +400,8 @@ namespace launcher
                      const proton_version& proton,
                      uint32_t appid)
   {
-    launcher::log::trace_l2 (categories::steam{}, "building base proton environment for appid {}", appid);
+    LOG_TRACE_L2 (logger (),
+                  "building base proton environment for appid {}", appid);
     proton_environment env;
 
     env.steam_root = steam_path;
@@ -402,7 +415,7 @@ namespace launcher
     env.proton_bin = proton.path / "proton";
     env.appid = appid;
 
-    launcher::log::trace_l3 (categories::steam{}, "proton_bin set to: {}", env.proton_bin.string ());
+    LOG_TRACE_L3 (logger (), "proton_bin set to: {}", env.proton_bin.string ());
     return env;
   }
 
@@ -412,23 +425,24 @@ namespace launcher
     auto executor (co_await asio::this_coro::executor);
 
     fs::path f (dir / "steam_appid.txt");
-    launcher::log::trace_l2 (categories::steam{}, "creating steam_appid.txt at {}", f.string ());
+    LOG_TRACE_L2 (logger (), "creating steam_appid.txt at {}", f.string ());
 
     try
     {
       ofstream os (f);
       if (!os)
       {
-        launcher::log::error (categories::steam{}, "failed to open steam_appid.txt for writing");
+        LOG_ERROR (logger (), "failed to open steam_appid.txt for writing");
         throw runtime_error ("failed to create steam_appid.txt");
       }
 
       os << appid;
-      launcher::log::debug (categories::steam{}, "wrote appid {} to steam_appid.txt", appid);
+      LOG_DEBUG (logger (), "wrote appid {} to steam_appid.txt", appid);
     }
     catch (const exception& e)
     {
-      launcher::log::error (categories::steam{}, "exception while creating steam_appid.txt: {}", e.what ());
+      LOG_ERROR (logger (),
+                 "exception while creating steam_appid.txt: {}", e.what ());
       throw runtime_error (string ("failed to create steam_appid.txt: ") +
                            e.what ());
     }
@@ -439,7 +453,8 @@ namespace launcher
   asio::awaitable<ghost_result> proton_manager::
   run_ghost_process (proton_environment e, fs::path h)
   {
-    launcher::log::trace_l1 (categories::steam{}, "running proton ghost process to probe steam environment");
+    LOG_TRACE_L1 (logger (),
+                  "running proton ghost process to probe steam environment");
 
     auto ex (co_await asio::this_coro::executor);
     asio::steady_timer t (ex);
@@ -449,13 +464,15 @@ namespace launcher
     //
     if (!fs::exists (e.compatdata_path))
     {
-      launcher::log::trace_l2 (categories::steam{}, "compatdata directory missing, creating: {}", e.compatdata_path.string ());
+      LOG_TRACE_L2 (logger (),
+                    "compatdata directory missing, creating: {}", e.compatdata_path.string ());
       error_code ec;
       fs::create_directories (e.compatdata_path, ec);
 
       if (ec)
       {
-        launcher::log::error (categories::steam{}, "failed to create compatdata directory {}: {}", e.compatdata_path.string (), ec.message ());
+        LOG_ERROR (logger (),
+                   "failed to create compatdata directory {}: {}", e.compatdata_path.string (), ec.message ());
         co_return ghost_result::error;
       }
     }
@@ -472,17 +489,19 @@ namespace launcher
     //
     if (is_steam_deck ())
     {
-      launcher::log::trace_l2 (categories::steam{}, "steam deck detected, bypassing standard ghost process with pgrep fallback");
+      LOG_TRACE_L2 (logger (),
+                    "steam deck detected, bypassing standard ghost process with pgrep fallback");
 
       for (int i (0); i < 3; ++i)
       {
         if (_pgrep_is_steam_running ())
         {
-          launcher::log::debug (categories::steam{}, "pgrep confirmed steam is running");
+          LOG_DEBUG (logger (), "pgrep confirmed steam is running");
           co_return ghost_result::steam_running;
         }
 
-        launcher::log::warning (categories::steam{}, "steam not detected by pgrep, attempting to kickstart it (attempt {}/3)", i + 1);
+        LOG_WARNING (logger (),
+                     "steam not detected by pgrep, attempting to kickstart it (attempt {}/3)", i + 1);
 
         // Steam isn't running, so try to kick it. There is a theoretical
         // race here if Steam starts externally between our check and the
@@ -495,7 +514,7 @@ namespace launcher
         }
         catch (const process_error& e)
         {
-          launcher::log::warning (categories::steam{}, "unable to start steam: {}", e.what ());
+          LOG_WARNING (logger (), "unable to start steam: {}", e.what ());
         }
 
         // Give it a moment to spin up.
@@ -504,8 +523,9 @@ namespace launcher
         co_await t.async_wait (asio::use_awaitable);
       }
 
-      launcher::log::error (categories::steam{}, "failed to start steam within the timeout period");
-      launcher::log::error (categories::steam{}, "falling back to wine is not supported on steamdeck");
+      LOG_ERROR (logger (), "failed to start steam within the timeout period");
+      LOG_ERROR (logger (),
+                 "falling back to wine is not supported on steamdeck");
 
       // @@ We should probably return ghost_result::error and let the caller
       //    decide.
@@ -517,12 +537,12 @@ namespace launcher
     //
     try
     {
-      launcher::log::trace_l2 (categories::steam{}, "spawning standard ghost process probe");
+      LOG_TRACE_L2 (logger (), "spawning standard ghost process probe");
 
       auto m (e.build_env_map ());
 
       for (const auto& [k, v] : m)
-        launcher::log::trace_l3 (categories::steam{}, "ghost env: {}={}", k, v);
+        LOG_TRACE_L3 (logger (), "ghost env: {}={}", k, v);
 
       vector<string> ev (merge_environment (m));
 
@@ -551,7 +571,7 @@ namespace launcher
                                   asio::as_tuple (asio::use_awaitable)));
 
       int x (co_await g.async_wait (asio::use_awaitable));
-      launcher::log::trace_l2 (categories::steam{}, "ghost process exited with code {}", x);
+      LOG_TRACE_L2 (logger (), "ghost process exited with code {}", x);
 
       istringstream oi (os);
       istringstream ei (es);
@@ -559,7 +579,7 @@ namespace launcher
       string r;
       getline (oi, r);
 
-      launcher::log::trace_l3 (categories::steam{}, "ghost process stdout: {}", r);
+      LOG_TRACE_L3 (logger (), "ghost process stdout: {}", r);
 
       // Log the error output, which is what we need to debug a failed
       // probe.
@@ -567,21 +587,22 @@ namespace launcher
       string l;
       while (getline (ei, l))
       {
-        launcher::log::trace_l3 (categories::steam{}, "ghost process stderr: {}", l);
+        LOG_TRACE_L3 (logger (), "ghost process stderr: {}", l);
       }
 
       ghost_result gr (to_ghost_result (x));
 
       if (gr == ghost_result::steam_running)
-        launcher::log::debug (categories::steam{}, "ghost process confirmed steam is running");
+        LOG_DEBUG (logger (), "ghost process confirmed steam is running");
       else
-        launcher::log::warning (categories::steam{}, "ghost process implies steam is not running or failed probe");
+        LOG_WARNING (logger (),
+                     "ghost process implies steam is not running or failed probe");
 
       co_return gr;
     }
     catch (const exception& ex)
     {
-      launcher::log::error (categories::steam{}, "failed to run ghost process: {}", ex.what ());
+      LOG_ERROR (logger (), "failed to run ghost process: {}", ex.what ());
       co_return ghost_result::error;
     }
   }
@@ -591,11 +612,12 @@ namespace launcher
                          fs::path x,
                          vector<string> as)
   {
-    launcher::log::info (categories::steam{}, "launching game through proton: {}", x.string ());
+    LOG_INFO (logger (), "launching game through proton: {}", x.string ());
 
     if (!fs::exists (e.proton_bin))
     {
-      launcher::log::error (categories::steam{}, "proton binary not found: {}", e.proton_bin.string ());
+      LOG_ERROR (logger (),
+                 "proton binary not found: {}", e.proton_bin.string ());
       co_return false;
     }
 
@@ -603,7 +625,7 @@ namespace launcher
     {
       // Prepare the environment variables.
       //
-      launcher::log::trace_l2 (categories::steam{}, "preparing launch environment");
+      LOG_TRACE_L2 (logger (), "preparing launch environment");
       vector<string> ev (merge_environment (e.build_env_map ()));
 
       string b;           // Binary to run.
@@ -611,7 +633,7 @@ namespace launcher
 
       if (is_steam_deck () || force_steam_runtime_)
       {
-        launcher::log::info (categories::steam{}, "setting up steam sniper runtime container");
+        LOG_INFO (logger (), "setting up steam sniper runtime container");
 
         // On Deck we have to wrap everything in the sniper runtime container.
         // It's a nesting doll situation:
@@ -644,7 +666,7 @@ namespace launcher
       {
         // Standard Proton run.
         //
-        launcher::log::trace_l2 (categories::steam{}, "setting up standard proton launch");
+        LOG_TRACE_L2 (logger (), "setting up standard proton launch");
         b = e.proton_bin.string ();
         cs.push_back ("run");
         cs.push_back (x.string ());
@@ -652,14 +674,15 @@ namespace launcher
 
       // Append user arguments.
       //
-      launcher::log::trace_l2 (categories::steam{}, "appending {} user arguments", as.size ());
+      LOG_TRACE_L2 (logger (), "appending {} user arguments", as.size ());
       for (const auto& a : as)
       {
-        launcher::log::trace_l3 (categories::steam{}, "arg: {}", a);
+        LOG_TRACE_L3 (logger (), "arg: {}", a);
         cs.push_back (a);
       }
 
-      launcher::log::debug (categories::steam{}, "spawning process: {} in working directory: {}", b, x.parent_path ().string ());
+      LOG_DEBUG (logger (),
+                 "spawning process: {} in working directory: {}", b, x.parent_path ().string ());
 
       // Launch and detach. We don't want the launcher to hang around blocking
       // the terminal while the game is running, nor do we want the game to
@@ -674,12 +697,12 @@ namespace launcher
 
       c.detach ();
 
-      launcher::log::info (categories::steam{}, "launched and detached proton process");
+      LOG_INFO (logger (), "launched and detached proton process");
       co_return true;
     }
     catch (const exception& e)
     {
-      launcher::log::error (categories::steam{}, "failed to launch through Proton: {}", e.what ());
+      LOG_ERROR (logger (), "failed to launch through Proton: {}", e.what ());
       co_return false;
     }
   }

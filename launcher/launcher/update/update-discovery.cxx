@@ -17,20 +17,20 @@ namespace launcher
   update_discovery (asio::io_context& c)
     : api_ (c)
   {
-    launcher::log::trace_l2 (categories::update{}, "initialized update_discovery");
+    LOG_TRACE_L2 (logger (), "initialized update_discovery");
   }
 
   void update_discovery::
   set_progress_callback (progress_callback_type c)
   {
-    launcher::log::trace_l3 (categories::update{}, "setting progress callback");
+    LOG_TRACE_L3 (logger (), "setting progress callback");
     api_.set_progress_callback (move (c));
   }
 
   void update_discovery::
   set_include_prerelease (bool v)
   {
-    launcher::log::trace_l3 (categories::update{}, "set_include_prerelease: {}", v);
+    LOG_TRACE_L3 (logger (), "set_include_prerelease: {}", v);
     include_prerelease_ = v;
   }
 
@@ -39,7 +39,7 @@ namespace launcher
                     string r,
                     launcher_version v)
   {
-    launcher::log::info (categories::update{}, "checking for updates in {}/{}", o, r);
+    LOG_INFO (logger (), "checking for updates in {}/{}", o, r);
     update_info ui (co_await fetch_latest_release (o, r));
 
     // We might get an empty result if we filtered out all available releases
@@ -47,7 +47,8 @@ namespace launcher
     //
     if (ui.empty ())
     {
-      launcher::log::debug (categories::update{}, "no valid remote releases found during update check");
+      LOG_DEBUG (logger (),
+                 "no valid remote releases found during update check");
       co_return update_info ();
     }
 
@@ -56,18 +57,21 @@ namespace launcher
     //
     if (ui.version > v)
     {
-      launcher::log::info (categories::update{}, "update available: target version {} is newer than current", ui.tag_name);
+      LOG_INFO (logger (),
+                "update available: target version {} is newer than current", ui.tag_name);
       co_return ui;
     }
 
-    launcher::log::info (categories::update{}, "current version is up to date (remote tag: {})", ui.tag_name);
+    LOG_INFO (logger (),
+              "current version is up to date (remote tag: {})", ui.tag_name);
     co_return update_info ();
   }
 
   asio::awaitable<update_info> update_discovery::
   fetch_latest_release (string o, string r)
   {
-    launcher::log::trace_l2 (categories::update{}, "fetching latest release metadata from {}/{} (include_prerelease: {})", o, r, include_prerelease_);
+    LOG_TRACE_L2 (logger (),
+                  "fetching latest release metadata from {}/{} (include_prerelease: {})", o, r, include_prerelease_);
 
     // Grab a batch of releases. We ask for 20 hoping that if we are ignoring
     // prereleases, we will find at least one stable release in this set.
@@ -77,11 +81,11 @@ namespace launcher
 
     if (rs.empty ())
     {
-      launcher::log::warning (categories::update{}, "api returned no releases for {}/{}", o, r);
+      LOG_WARNING (logger (), "api returned no releases for {}/{}", o, r);
       co_return update_info ();
     }
 
-    launcher::log::trace_l3 (categories::update{}, "api returned {} releases", rs.size ());
+    LOG_TRACE_L3 (logger (), "api returned {} releases", rs.size ());
 
     // Iterate through what we got and pick the winner. Note that the API
     // returns them sorted by creation date (newest first).
@@ -90,11 +94,12 @@ namespace launcher
 
     for (const auto& i : rs)
     {
-      launcher::log::trace_l3 (categories::update{}, "evaluating release tag '{}' (draft: {}, prerelease: {})", i.tag_name, i.draft, i.prerelease);
+      LOG_TRACE_L3 (logger (),
+                    "evaluating release tag '{}' (draft: {}, prerelease: {})", i.tag_name, i.draft, i.prerelease);
 
       if (i.draft)
       {
-        launcher::log::trace_l3 (categories::update{}, "skipping draft release {}", i.tag_name);
+        LOG_TRACE_L3 (logger (), "skipping draft release {}", i.tag_name);
         continue;
       }
 
@@ -104,18 +109,20 @@ namespace launcher
       if (include_prerelease_ || !i.prerelease)
       {
         b = &i;
-        launcher::log::debug (categories::update{}, "selected release '{}' as latest valid update candidate", b->tag_name);
+        LOG_DEBUG (logger (),
+                   "selected release '{}' as latest valid update candidate", b->tag_name);
         break;
       }
       else
       {
-        launcher::log::trace_l3 (categories::update{}, "skipping prerelease {}", i.tag_name);
+        LOG_TRACE_L3 (logger (), "skipping prerelease {}", i.tag_name);
       }
     }
 
     if (b == nullptr)
     {
-      launcher::log::warning (categories::update{}, "no suitable non-draft/non-prerelease found in the latest {} releases", rs.size ());
+      LOG_WARNING (logger (),
+                   "no suitable non-draft/non-prerelease found in the latest {} releases", rs.size ());
       co_return update_info ();
     }
 
@@ -125,7 +132,8 @@ namespace launcher
   update_info update_discovery::
   release_to_update_info (const release_type& r) const
   {
-    launcher::log::trace_l3 (categories::update{}, "converting release '{}' to update_info", r.tag_name);
+    LOG_TRACE_L3 (logger (),
+                  "converting release '{}' to update_info", r.tag_name);
     update_info ui;
 
     // Before we bother parsing versions, let's make sure there is actually a
@@ -135,11 +143,12 @@ namespace launcher
     auto a (find_platform_asset (r));
     if (!a)
     {
-      launcher::log::warning (categories::update{}, "no compatible platform asset found in release '{}'", r.tag_name);
+      LOG_WARNING (logger (),
+                   "no compatible platform asset found in release '{}'", r.tag_name);
       return ui;
     }
 
-    launcher::log::trace_l3 (categories::update{}, "found platform asset: {}", a->name);
+    LOG_TRACE_L3 (logger (), "found platform asset: {}", a->name);
 
     // While the release tag (e.g., "v1.2.3") is useful, the asset name
     // usually contains the full version, including the snapshot (e.g.,
@@ -148,14 +157,16 @@ namespace launcher
     auto v (parse_asset_version (a->name));
     if (!v)
     {
-      launcher::log::trace_l3 (categories::update{}, "failed to parse version from asset name, falling back to tag name '{}'", r.tag_name);
+      LOG_TRACE_L3 (logger (),
+                    "failed to parse version from asset name, falling back to tag name '{}'", r.tag_name);
       // The asset naming scheme might have changed or be non-standard. Fall
       // back to the git tag.
       //
       v = parse_launcher_version (r.tag_name);
       if (!v)
       {
-        launcher::log::error (categories::update{}, "failed to parse launcher version from tag name '{}'", r.tag_name);
+        LOG_ERROR (logger (),
+                   "failed to parse launcher version from tag name '{}'", r.tag_name);
         return ui;
       }
     }
@@ -166,7 +177,8 @@ namespace launcher
       v = merge_revision (move (*v), *t);
     }
 
-    launcher::log::debug (categories::update{}, "resolved update info for version (from tag: {})", r.tag_name);
+    LOG_DEBUG (logger (),
+               "resolved update info for version (from tag: {})", r.tag_name);
 
     ui.version = *v;
     ui.tag_name = r.tag_name;
@@ -187,7 +199,8 @@ namespace launcher
 
     if (p == platform_type::unknown)
     {
-      launcher::log::error (categories::update{}, "current platform is unknown, cannot find appropriate asset");
+      LOG_ERROR (logger (),
+                 "current platform is unknown, cannot find appropriate asset");
       return nullopt;
     }
 
@@ -202,15 +215,16 @@ namespace launcher
     case platform_type::windows_x64:
       s = "x86_64-windows";
       e = ".zip";
-      launcher::log::trace_l3 (categories::update{}, "searching for windows_x64 asset (*{}.*)", s);
+      LOG_TRACE_L3 (logger (), "searching for windows_x64 asset (*{}.*)", s);
       break;
     case platform_type::linux_x64:
       s = "x86_64-linux-glibc";
       e = ".tar.xz";
-      launcher::log::trace_l3 (categories::update{}, "searching for linux_x64 asset (*{}.*)", s);
+      LOG_TRACE_L3 (logger (), "searching for linux_x64 asset (*{}.*)", s);
       break;
     default:
-      launcher::log::warning (categories::update{}, "unsupported platform_type: {}", static_cast<int> (p));
+      LOG_WARNING (logger (),
+                   "unsupported platform_type: {}", static_cast<int> (p));
       return nullopt;
     }
 
@@ -219,24 +233,26 @@ namespace launcher
     //
     for (const auto& a : r.assets)
     {
-      launcher::log::trace_l3 (categories::update{}, "checking asset: {}", a.name);
+      LOG_TRACE_L3 (logger (), "checking asset: {}", a.name);
       if (a.name.find (s) != string::npos &&
           a.name.find (e) != string::npos &&
           a.name.find ("launcher-") == 0)
       {
-        launcher::log::debug (categories::update{}, "found matching platform asset: {}", a.name);
+        LOG_DEBUG (logger (), "found matching platform asset: {}", a.name);
         return a;
       }
     }
 
-    launcher::log::warning (categories::update{}, "no asset matched the expected platform pattern (prefix 'launcher-', suffix '{}', ext '{}')", s, e);
+    LOG_WARNING (logger (),
+                 "no asset matched the expected platform pattern (prefix 'launcher-', suffix '{}', ext '{}')", s, e);
     return nullopt;
   }
 
   std::optional<launcher_version> update_discovery::
   parse_asset_version (const string& n) const
   {
-    launcher::log::trace_l3 (categories::update{}, "attempting to parse version from asset name: {}", n);
+    LOG_TRACE_L3 (logger (),
+                  "attempting to parse version from asset name: {}", n);
 
     // The plan is to strip the known prefix ("launcher-") and the known
     // platform suffix. Whatever is left in the middle should be the version.
@@ -244,7 +260,8 @@ namespace launcher
     const string p ("launcher-");
     if (n.find (p) != 0)
     {
-      launcher::log::trace_l3 (categories::update{}, "asset name '{}' does not start with '{}'", n, p);
+      LOG_TRACE_L3 (logger (),
+                    "asset name '{}' does not start with '{}'", n, p);
       return nullopt;
     }
 
@@ -264,7 +281,8 @@ namespace launcher
       if (pos != string::npos)
       {
         e = pos;
-        launcher::log::trace_l3 (categories::update{}, "matched platform suffix '{}' at pos {}", s, e);
+        LOG_TRACE_L3 (logger (),
+                      "matched platform suffix '{}' at pos {}", s, e);
         break;
       }
     }
@@ -273,16 +291,19 @@ namespace launcher
     //
     if (e == string::npos || e <= b)
     {
-      launcher::log::trace_l3 (categories::update{}, "no valid platform suffix found in asset name '{}'", n);
+      LOG_TRACE_L3 (logger (),
+                    "no valid platform suffix found in asset name '{}'", n);
       return nullopt;
     }
 
     string s (n.substr (b, e - b));
-    launcher::log::trace_l3 (categories::update{}, "extracted version string '{}' from asset name", s);
+    LOG_TRACE_L3 (logger (),
+                  "extracted version string '{}' from asset name", s);
 
     auto res (parse_launcher_version (s));
     if (!res)
-      launcher::log::warning (categories::update{}, "failed to parse '{}' into a valid launcher_version", s);
+      LOG_WARNING (logger (),
+                   "failed to parse '{}' into a valid launcher_version", s);
 
     return res;
   }

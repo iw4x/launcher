@@ -132,11 +132,11 @@ namespace launcher
   optional<launcher_version>
   parse_launcher_version (const std::string& s)
   {
-    launcher::log::trace_l3 (categories::update{}, "attempting to parse version string: {}", s);
+    LOG_TRACE_L3 (logger (), "attempting to parse version string: {}", s);
 
     if (s.empty ())
     {
-      launcher::log::trace_l3 (categories::update{}, "version string is empty");
+      LOG_TRACE_L3 (logger (), "version string is empty");
       return nullopt;
     }
 
@@ -146,7 +146,7 @@ namespace launcher
     //
     if (s[p] == 'v' || s[p] == 'V')
     {
-      launcher::log::trace_l3 (categories::update{}, "skipped 'v' prefix in version string");
+      LOG_TRACE_L3 (logger (), "skipped 'v' prefix in version string");
       ++p;
     }
 
@@ -155,21 +155,21 @@ namespace launcher
     auto mj (parse_u64 (s, p));
     if (!mj || !parse_c (s, p, '.'))
     {
-      launcher::log::trace_l3 (categories::update{}, "failed to parse major version");
+      LOG_TRACE_L3 (logger (), "failed to parse major version");
       return nullopt;
     }
 
     auto mi (parse_u64 (s, p));
     if (!mi || !parse_c (s, p, '.'))
     {
-      launcher::log::trace_l3 (categories::update{}, "failed to parse minor version");
+      LOG_TRACE_L3 (logger (), "failed to parse minor version");
       return nullopt;
     }
 
     auto pa (parse_u64 (s, p));
     if (!pa)
     {
-      launcher::log::trace_l3 (categories::update{}, "failed to parse patch version");
+      LOG_TRACE_L3 (logger (), "failed to parse patch version");
       return nullopt;
     }
 
@@ -182,7 +182,8 @@ namespace launcher
     //
     if (p >= s.size ())
     {
-      launcher::log::trace_l3 (categories::update{}, "parsed release version: {}.{}.{}", v.major, v.minor, v.patch);
+      LOG_TRACE_L3 (logger (),
+                    "parsed release version: {}.{}.{}", v.major, v.minor, v.patch);
       return v;
     }
 
@@ -192,17 +193,18 @@ namespace launcher
     {
       if (!parse_revision (s, p, v))
       {
-        launcher::log::trace_l3 (categories::update{}, "invalid revision");
+        LOG_TRACE_L3 (logger (), "invalid revision");
         return nullopt;
       }
 
-      launcher::log::trace_l3 (categories::update{}, "parsed release version with revision: {}", v.string ());
+      LOG_TRACE_L3 (logger (),
+                    "parsed release version with revision: {}", v.string ());
       return v;
     }
 
     if (!parse_c (s, p, '-'))
     {
-      launcher::log::trace_l3 (categories::update{}, "unexpected character after patch version");
+      LOG_TRACE_L3 (logger (), "unexpected character after patch version");
       return v; // Return what we have so far.
     }
 
@@ -213,14 +215,14 @@ namespace launcher
     char t (s[p]); // Type.
     if (t != 'a' && t != 'b')
     {
-      launcher::log::trace_l3 (categories::update{}, "unsupported pre-release type: {}", t);
+      LOG_TRACE_L3 (logger (), "unsupported pre-release type: {}", t);
       return nullopt;
     }
     ++p;
 
     if (!parse_c (s, p, '.'))
     {
-      launcher::log::trace_l3 (categories::update{}, "expected '.' after pre-release type");
+      LOG_TRACE_L3 (logger (), "expected '.' after pre-release type");
       return nullopt;
     }
 
@@ -229,7 +231,7 @@ namespace launcher
     auto pn (parse_u64 (s, p));
     if (!pn || *pn > 499)
     {
-      launcher::log::trace_l3 (categories::update{}, "invalid or out-of-range pre-release number");
+      LOG_TRACE_L3 (logger (), "invalid or out-of-range pre-release number");
       return nullopt;
     }
 
@@ -241,11 +243,11 @@ namespace launcher
     {
       if (!parse_revision (s, p, v))
       {
-        launcher::log::trace_l3 (categories::update{}, "invalid revision");
+        LOG_TRACE_L3 (logger (), "invalid revision");
         return nullopt;
       }
 
-      launcher::log::trace_l3 (categories::update{}, "parsed pre-release version: {}", v.string ());
+      LOG_TRACE_L3 (logger (), "parsed pre-release version: {}", v.string ());
       return v;
     }
 
@@ -260,11 +262,12 @@ namespace launcher
 
       if (!parse_revision (s, p, v))
       {
-        launcher::log::trace_l3 (categories::update{}, "invalid revision");
+        LOG_TRACE_L3 (logger (), "invalid revision");
         return nullopt;
       }
 
-      launcher::log::trace_l3 (categories::update{}, "parsed build2 placeholder '.z' snapshot version: {}", v.string ());
+      LOG_TRACE_L3 (logger (),
+                    "parsed build2 placeholder '.z' snapshot version: {}", v.string ());
       return v;
     }
 
@@ -273,7 +276,7 @@ namespace launcher
     auto sn (parse_u64 (s, p));
     if (!sn)
     {
-      launcher::log::trace_l3 (categories::update{}, "failed to parse snapshot sequence number");
+      LOG_TRACE_L3 (logger (), "failed to parse snapshot sequence number");
       return nullopt;
     }
 
@@ -294,11 +297,11 @@ namespace launcher
 
     if (!parse_revision (s, p, v))
     {
-      launcher::log::trace_l3 (categories::update{}, "invalid revision");
+      LOG_TRACE_L3 (logger (), "invalid revision");
       return nullopt;
     }
 
-    launcher::log::trace_l3 (categories::update{}, "parsed full snapshot version: {}", v.string ());
+    LOG_TRACE_L3 (logger (), "parsed full snapshot version: {}", v.string ());
     return v;
   }
 

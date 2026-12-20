@@ -46,25 +46,28 @@ namespace launcher
     if (ec)
     {
       download_dir_ = fs::current_path ();
-      launcher::log::warning (categories::update{}, "failed to resolve temp directory, falling back to CWD for downloads: {}", download_dir_.string ());
+      LOG_WARNING (logger (),
+                   "failed to resolve temp directory, falling back to CWD for downloads: {}", download_dir_.string ());
     }
     else
     {
-      launcher::log::trace_l2 (categories::update{}, "initialized update_installer with temp directory: {}", download_dir_.string ());
+      LOG_TRACE_L2 (logger (),
+                    "initialized update_installer with temp directory: {}", download_dir_.string ());
     }
   }
 
   void update_installer::
   set_progress_callback (progress_callback_type cb)
   {
-    launcher::log::trace_l3 (categories::update{}, "setting update progress callback");
+    LOG_TRACE_L3 (logger (), "setting update progress callback");
     progress_callback_ = move (cb);
   }
 
   asio::awaitable<update_result> update_installer::
   install (update_info ui)
   {
-    launcher::log::info (categories::update{}, "starting launcher update installation (target version: {})", ui.tag_name);
+    LOG_INFO (logger (),
+              "starting launcher update installation (target version: {})", ui.tag_name);
     update_result r;
 
     // Sanity check. If we don't have the basics, there is no point in
@@ -72,7 +75,7 @@ namespace launcher
     //
     if (ui.empty () || ui.asset_url.empty ())
     {
-      launcher::log::error (categories::update{}, "install aborted: invalid or empty update info");
+      LOG_ERROR (logger (), "install aborted: invalid or empty update info");
       r.error_message = "invalid update info";
       co_return r;
     }
@@ -87,13 +90,13 @@ namespace launcher
 
       // 1. Download.
       //
-      launcher::log::trace_l1 (categories::update{}, "downloading update archive");
+      LOG_TRACE_L1 (logger (), "downloading update archive");
       fs::path a (co_await download_archive (ui));
       temp_files_.push_back (a);
 
       // 2. Extract.
       //
-      launcher::log::trace_l1 (categories::update{}, "extracting launcher binary");
+      LOG_TRACE_L1 (logger (), "extracting launcher binary");
       fs::path b (co_await extract_launcher (a));
       temp_files_.push_back (b);
 
@@ -103,7 +106,8 @@ namespace launcher
       //
       if (!fs::exists (b))
       {
-        launcher::log::error (categories::update{}, "extraction finished but expected binary is missing: {}", b.string ());
+        LOG_ERROR (logger (),
+                   "extraction finished but expected binary is missing: {}", b.string ());
         r.error_message = "extraction failed: launcher binary not found";
         cleanup ();
         co_return r;
@@ -115,7 +119,8 @@ namespace launcher
       // (b).
       //
       fs::path t (current_executable_path ());
-      launcher::log::trace_l1 (categories::update{}, "phase 3: swapping binaries (target: {})", t.string ());
+      LOG_TRACE_L1 (logger (),
+                    "phase 3: swapping binaries (target: {})", t.string ());
       r = replace_launcher (b, t);
 
       if (!r.success)
@@ -125,18 +130,20 @@ namespace launcher
         // with no launcher, but there isn't much else we can do at this
         // level.
         //
-        launcher::log::error (categories::update{}, "binary swap failed: {}. attempting rollback.", r.error_message);
+        LOG_ERROR (logger (),
+                   "binary swap failed: {}. attempting rollback.", r.error_message);
         rollback (r);
         cleanup ();
         co_return r;
       }
 
-      launcher::log::info (categories::update{}, "launcher update installed");
+      LOG_INFO (logger (), "launcher update installed");
       cleanup ();
     }
     catch (const exception& e)
     {
-      launcher::log::error (categories::update{}, "unhandled exception during installation pipeline: {}", e.what ());
+      LOG_ERROR (logger (),
+                 "unhandled exception during installation pipeline: {}", e.what ());
       r.success = false;
       r.error_message = e.what ();
       cleanup ();
@@ -148,15 +155,16 @@ namespace launcher
   bool update_installer::
   rollback (const update_result& r)
   {
-    launcher::log::warning (categories::update{}, "initiating rollback procedure");
+    LOG_WARNING (logger (), "initiating rollback procedure");
 
     // If we didn't get far enough to define these paths, there is nothing
     // to roll back.
     //
     if (r.backup_path.empty () || r.installed_path.empty ())
     {
-      launcher::log::warning (categories::update{}, "rollback aborted: paths not fully established (backup: {}, installed: {})",
-                              r.backup_path.string (), r.installed_path.string ());
+      LOG_WARNING (logger (),
+                   "rollback aborted: paths not fully established (backup: {}, installed: {})",
+                   r.backup_path.string (), r.installed_path.string ());
       return false;
     }
 
@@ -166,11 +174,13 @@ namespace launcher
     //
     if (fs::exists (r.installed_path))
     {
-      launcher::log::trace_l2 (categories::update{}, "removing partial/broken installation: {}", r.installed_path.string ());
+      LOG_TRACE_L2 (logger (),
+                    "removing partial/broken installation: {}", r.installed_path.string ());
       fs::remove (r.installed_path, ec);
       if (ec)
       {
-        launcher::log::error (categories::update{}, "failed to remove broken installation during rollback: {}", ec.message ());
+        LOG_ERROR (logger (),
+                   "failed to remove broken installation during rollback: {}", ec.message ());
         return false;
       }
     }
@@ -180,27 +190,29 @@ namespace launcher
     //
     if (fs::exists (r.backup_path))
     {
-      launcher::log::trace_l2 (categories::update{}, "restoring backup: {} -> {}", r.backup_path.string (), r.installed_path.string ());
+      LOG_TRACE_L2 (logger (),
+                    "restoring backup: {} -> {}", r.backup_path.string (), r.installed_path.string ());
       fs::rename (r.backup_path, r.installed_path, ec);
 
       if (ec)
       {
-        launcher::log::error (categories::update{}, "failed to restore backup: {}", ec.message ());
+        LOG_ERROR (logger (), "failed to restore backup: {}", ec.message ());
         return false;
       }
 
-      launcher::log::info (categories::update{}, "rollback successful");
+      LOG_INFO (logger (), "rollback successful");
       return true;
     }
 
-    launcher::log::error (categories::update{}, "rollback failed: backup path does not exist");
+    LOG_ERROR (logger (), "rollback failed: backup path does not exist");
     return false;
   }
 
   void update_installer::
   cleanup ()
   {
-    launcher::log::trace_l3 (categories::update{}, "cleaning up {} temporary files/directories", temp_files_.size ());
+    LOG_TRACE_L3 (logger (),
+                  "cleaning up {} temporary files/directories", temp_files_.size ());
     // Best-effort cleanup. If we fail to delete a temporary file (e.g., an
     // antivirus lock), we ignore it.
     //
@@ -209,28 +221,30 @@ namespace launcher
     {
       if (fs::exists (p))
       {
-        launcher::log::trace_l3 (categories::update{}, "removing temporary item: {}", p.string ());
+        LOG_TRACE_L3 (logger (), "removing temporary item: {}", p.string ());
         if (fs::is_directory (p))
           fs::remove_all (p, ec);
         else
           fs::remove (p, ec);
 
         if (ec)
-          launcher::log::warning (categories::update{}, "failed to remove temporary item {}: {}", p.string (), ec.message ());
+          LOG_WARNING (logger (),
+                       "failed to remove temporary item {}: {}", p.string (), ec.message ());
       }
     }
     temp_files_.clear ();
-    launcher::log::trace_l3 (categories::update{}, "cleanup complete");
+    LOG_TRACE_L3 (logger (), "cleanup complete");
   }
 
   bool update_installer::
   schedule_restart (const fs::path& n, const vector<string>& args)
   {
-    launcher::log::info (categories::update{}, "scheduling restart into {}", n.string ());
+    LOG_INFO (logger (), "scheduling restart into {}", n.string ());
 
     if (!fs::exists (n))
     {
-      launcher::log::error (categories::update{}, "restart failed: target executable does not exist: {}", n.string ());
+      LOG_ERROR (logger (),
+                 "restart failed: target executable does not exist: {}", n.string ());
       return false;
     }
 
@@ -247,7 +261,8 @@ namespace launcher
     // 4. .bat wakes up, launches the new binary, and deletes itself.
     //
     fs::path s (download_dir_ / "launcher_restart.bat");
-    launcher::log::trace_l2 (categories::update{}, "generating windows restart batch script at {}", s.string ());
+    LOG_TRACE_L2 (logger (),
+                  "generating windows restart batch script at {}", s.string ());
     {
       ofstream os (s);
       os << "@echo off\n";
@@ -285,7 +300,7 @@ namespace launcher
     PROCESS_INFORMATION pi = {};
     wstring wcmd (L"cmd.exe /c \"" + s.wstring () + L"\"");
 
-    launcher::log::trace_l2 (categories::update{}, "spawning detached process for restart script");
+    LOG_TRACE_L2 (logger (), "spawning detached process for restart script");
     if (CreateProcessW (nullptr,
                         wcmd.data (),
                         nullptr,
@@ -301,18 +316,19 @@ namespace launcher
       //
       CloseHandle (pi.hProcess);
       CloseHandle (pi.hThread);
-      launcher::log::info (categories::update{}, "restart script spawned");
+      LOG_INFO (logger (), "restart script spawned");
       return true;
     }
 
-    launcher::log::error (categories::update{}, "CreateProcess failed for restart script, error: {}", GetLastError ());
+    LOG_ERROR (logger (),
+               "CreateProcess failed for restart script, error: {}", GetLastError ());
     return false;
 
 #else
     // On POSIX, things are civilized. We mark the new binary executable and
     // replace the current process image.
     //
-    launcher::log::trace_l2 (categories::update{}, "applying executable permissions to new binary");
+    LOG_TRACE_L2 (logger (), "applying executable permissions to new binary");
     error_code ec;
     fs::permissions (n,
                      fs::perms::owner_exec | fs::perms::group_exec |
@@ -321,11 +337,12 @@ namespace launcher
                      ec);
     if (ec)
     {
-      launcher::log::error (categories::update{}, "failed to set executable permissions: {}", ec.message ());
+      LOG_ERROR (logger (),
+                 "failed to set executable permissions: {}", ec.message ());
       return false;
     }
 
-    launcher::log::info (categories::update{}, "executing new binary: {}", n.string ());
+    LOG_INFO (logger (), "executing new binary: {}", n.string ());
     vector<char*> av;
     av.reserve (args.size () + 2);
 
@@ -341,7 +358,7 @@ namespace launcher
 
     // If we return, execv failed.
     //
-    launcher::log::error (categories::update{}, "execv failed, errno: {}", errno);
+    LOG_ERROR (logger (), "execv failed, errno: {}", errno);
     return false;
 #endif
   }
@@ -357,7 +374,8 @@ namespace launcher
     if (l > 0 && l < MAX_PATH)
     {
       fs::path p (b);
-      launcher::log::trace_l3 (categories::update{}, "resolved current executable path via GetModuleFileNameA: {}", p.string ());
+      LOG_TRACE_L3 (logger (),
+                    "resolved current executable path via GetModuleFileNameA: {}", p.string ());
       return p;
     }
 #else
@@ -368,7 +386,8 @@ namespace launcher
     fs::path r (fs::read_symlink (l, ec));
     if (!ec)
     {
-      launcher::log::trace_l3 (categories::update{}, "resolved current executable path via /proc/self/exe: {}", r.string ());
+      LOG_TRACE_L3 (logger (),
+                    "resolved current executable path via /proc/self/exe: {}", r.string ());
       return r;
     }
 #endif
@@ -379,7 +398,8 @@ namespace launcher
     //    throw instead?
     //
     fs::path c (fs::current_path (ec));
-    launcher::log::warning (categories::update{}, "failed native resolution for executable path, falling back to CWD: {}", c.string ());
+    LOG_WARNING (logger (),
+                 "failed native resolution for executable path, falling back to CWD: {}", c.string ());
     return c;
   }
 
@@ -399,13 +419,15 @@ namespace launcher
   download_archive (update_info ui)
   {
     fs::path t (download_dir_ / ui.asset_name);
-    launcher::log::trace_l2 (categories::update{}, "preparing to download archive {} to {}", ui.asset_name, t.string ());
+    LOG_TRACE_L2 (logger (),
+                  "preparing to download archive {} to {}", ui.asset_name, t.string ());
 
     error_code ec;
     fs::create_directories (download_dir_, ec);
 
     if (ec)
-      launcher::log::warning (categories::update{}, "failed to create download directory {}: {}", download_dir_.string (), ec.message ());
+      LOG_WARNING (logger (),
+                   "failed to create download directory {}: {}", download_dir_.string (), ec.message ());
 
     // Translate the generic HTTP progress to the ratio.
     //
@@ -421,7 +443,7 @@ namespace launcher
                               cb,
                               nullopt);
 
-    launcher::log::debug (categories::update{}, "archive download complete: {}", t.string ());
+    LOG_DEBUG (logger (), "archive download complete: {}", t.string ());
     co_return t;
   }
 
@@ -429,7 +451,8 @@ namespace launcher
   extract_launcher (fs::path ap)
   {
     fs::path d (download_dir_ / "launcher_update_extract");
-    launcher::log::trace_l2 (categories::update{}, "extracting archive {} to {}", ap.string (), d.string ());
+    LOG_TRACE_L2 (logger (),
+                  "extracting archive {} to {}", ap.string (), d.string ());
 
     error_code ec;
     fs::create_directories (d, ec);
@@ -449,16 +472,17 @@ namespace launcher
 
     if (e == ".zip")
     {
-      launcher::log::trace_l3 (categories::update{}, "extracting as .zip format");
+      LOG_TRACE_L3 (logger (), "extracting as .zip format");
       mz_zip_archive z = {};
       if (!mz_zip_reader_init_file (&z, ap.string ().c_str (), 0))
       {
-        launcher::log::error (categories::update{}, "mz_zip_reader_init_file failed for {}", ap.string ());
+        LOG_ERROR (logger (),
+                   "mz_zip_reader_init_file failed for {}", ap.string ());
         throw runtime_error ("failed to open zip archive");
       }
 
       mz_uint n (mz_zip_reader_get_num_files (&z));
-      launcher::log::trace_l3 (categories::update{}, "archive contains {} files", n);
+      LOG_TRACE_L3 (logger (), "archive contains {} files", n);
 
       for (mz_uint i (0); i < n; ++i)
       {
@@ -476,7 +500,8 @@ namespace launcher
                                             p.string ().c_str (), 0))
         {
           mz_zip_reader_end (&z);
-          launcher::log::error (categories::update{}, "failed to extract individual file: {}", s.m_filename);
+          LOG_ERROR (logger (),
+                     "failed to extract individual file: {}", s.m_filename);
           throw runtime_error ("failed to extract: " + string (s.m_filename));
         }
       }
@@ -485,7 +510,7 @@ namespace launcher
     }
     else if (t)
     {
-      launcher::log::trace_l3 (categories::update{}, "extracting as .tar.xz format");
+      LOG_TRACE_L3 (logger (), "extracting as .tar.xz format");
 
       namespace bp = boost::process::v2;
 
@@ -500,17 +525,17 @@ namespace launcher
       int r (c.wait ());
       if (r != 0)
       {
-        launcher::log::error (categories::update{}, "tar command failed with exit code {}", r);
+        LOG_ERROR (logger (), "tar command failed with exit code {}", r);
         throw runtime_error ("failed to extract tar.xz archive");
       }
     }
     else
     {
-      launcher::log::error (categories::update{}, "unsupported archive format extension: {}", e);
+      LOG_ERROR (logger (), "unsupported archive format extension: {}", e);
       throw runtime_error ("unsupported archive format: " + e);
     }
 
-    launcher::log::trace_l2 (categories::update{}, "extraction complete, searching for executable");
+    LOG_TRACE_L2 (logger (), "extraction complete, searching for executable");
 
     // We don't make assumptions about the exact internal structure of the
     // archive (e.g., if there is a top-level directory or not), so we
@@ -533,20 +558,23 @@ namespace launcher
       {
         if (n == bn)
         {
-          launcher::log::debug (categories::update{}, "found valid launcher binary at {}", en.path ().string ());
+          LOG_DEBUG (logger (),
+                     "found valid launcher binary at {}", en.path ().string ());
           co_return en.path ();
         }
       }
     }
 
-    launcher::log::error (categories::update{}, "no executable matching known names found in extracted archive");
+    LOG_ERROR (logger (),
+               "no executable matching known names found in extracted archive");
     throw runtime_error ("launcher binary not found in archive");
   }
 
   update_result update_installer::
   replace_launcher (const fs::path& nb, const fs::path& t)
   {
-    launcher::log::trace_l2 (categories::update{}, "initiating replacement sequence. src: {}, dst: {}", nb.string (), t.string ());
+    LOG_TRACE_L2 (logger (),
+                  "initiating replacement sequence. src: {}, dst: {}", nb.string (), t.string ());
     update_result r;
     r.installed_path = t;
 
@@ -556,18 +584,19 @@ namespace launcher
 
     // Copy the new binary to a .new file alongside the target.
     //
-    launcher::log::trace_l3 (categories::update{}, "copying new binary to staging path: {}", s.string ());
+    LOG_TRACE_L3 (logger (),
+                  "copying new binary to staging path: {}", s.string ());
     fs::copy_file (nb, s,
                    fs::copy_options::overwrite_existing, ec);
     if (ec)
     {
-      launcher::log::error (categories::update{}, "failed to stage new binary: {}", ec.message ());
+      LOG_ERROR (logger (), "failed to stage new binary: {}", ec.message ());
       r.error_message = "failed to copy new binary: " + ec.message ();
       return r;
     }
 
 #ifndef _WIN32
-    launcher::log::trace_l3 (categories::update{}, "setting execution permissions on staged binary");
+    LOG_TRACE_L3 (logger (), "setting execution permissions on staged binary");
     fs::permissions (s,
                      fs::perms::owner_exec | fs::perms::group_exec |
                      fs::perms::others_exec,
@@ -579,7 +608,8 @@ namespace launcher
     //
     if (fs::exists (t))
     {
-      launcher::log::trace_l3 (categories::update{}, "backing up current executable to: {}", b.string ());
+      LOG_TRACE_L3 (logger (),
+                    "backing up current executable to: {}", b.string ());
       if (fs::exists (b))
         fs::remove (b, ec);
 
@@ -589,11 +619,12 @@ namespace launcher
         // If we cannot rename it, then at least copy it, so that there is a
         // backup.
         //
-        launcher::log::trace_l3 (categories::update{}, "rename failed ({}), falling back to copy for backup", ec.message ());
+        LOG_TRACE_L3 (logger (),
+                      "rename failed ({}), falling back to copy for backup", ec.message ());
         fs::copy_file (t, b, fs::copy_options::overwrite_existing, ec);
         if (ec)
         {
-          launcher::log::error (categories::update{}, "copy fallback failed: {}", ec.message ());
+          LOG_ERROR (logger (), "copy fallback failed: {}", ec.message ());
           r.error_message = "failed to backup current launcher: " +
                             ec.message ();
           fs::remove (s, ec);
@@ -607,18 +638,20 @@ namespace launcher
     // isn't if the target exists, which is only the case if we copied it to
     // the backup above.
     //
-    launcher::log::trace_l3 (categories::update{}, "renaming staged binary into place");
+    LOG_TRACE_L3 (logger (), "renaming staged binary into place");
     fs::rename (s, t, ec);
     if (ec)
     {
       // If the rename failed, try the rougher approach: copy over and
       // delete source.
       //
-      launcher::log::warning (categories::update{}, "rename staging to target failed ({}), attempting copy", ec.message ());
+      LOG_WARNING (logger (),
+                   "rename staging to target failed ({}), attempting copy", ec.message ());
       fs::copy_file (s, t, fs::copy_options::overwrite_existing, ec);
       if (ec)
       {
-        launcher::log::error (categories::update{}, "copy from staging to target failed: {}", ec.message ());
+        LOG_ERROR (logger (),
+                   "copy from staging to target failed: {}", ec.message ());
         r.error_message = "failed to install new launcher: " +
                            ec.message ();
 
@@ -626,7 +659,7 @@ namespace launcher
         //
         if (!r.backup_path.empty () && fs::exists (b))
         {
-          launcher::log::warning (categories::update{}, "attempting emergency restore of backup");
+          LOG_WARNING (logger (), "attempting emergency restore of backup");
           fs::rename (b, t, ec);
         }
         return r;
@@ -634,7 +667,7 @@ namespace launcher
       fs::remove (s, ec);
     }
 
-    launcher::log::debug (categories::update{}, "replacement sequence complete");
+    LOG_DEBUG (logger (), "replacement sequence complete");
     r.success = true;
     return r;
   }

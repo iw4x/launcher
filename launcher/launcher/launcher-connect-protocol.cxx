@@ -83,12 +83,12 @@ namespace launcher
                            quoted + L" \"%1\""));
 
     if (r)
-      log::trace_l2 (categories::launcher (),
-                     "refreshed iw4x URL protocol association: {}",
-                     to_utf8 (executable));
+      LOG_TRACE_L2 (logger (),
+                    "refreshed iw4x URL protocol association: {}",
+                    to_utf8 (executable));
     else
-      log::warning (categories::launcher (),
-                    "failed to refresh iw4x URL protocol association");
+      LOG_WARNING (logger (),
+                   "failed to refresh iw4x URL protocol association");
 #else
     (void) executable;
 #endif

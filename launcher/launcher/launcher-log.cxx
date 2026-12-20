@@ -3,35 +3,26 @@
 
 #include <launcher/launcher-log.hxx>
 
-#include <string>
-#include <initializer_list>
+#include <chrono>
+
+#include <quill/Backend.h>
+#include <quill/Frontend.h>
+#include <quill/sinks/ConsoleSink.h>
+#include <quill/sinks/FileSink.h>
+#include <quill/sinks/NullSink.h>
 
 using namespace std;
 using namespace quill;
 
 namespace launcher
 {
-  logger* active_logger (nullptr);
-
   namespace
   {
-    // Create the logger of the named category, which writes to the sinks
-    // statements of the threshold severity and above.
-    //
-    Logger*
-    register_category (string const&                      n,
-                       initializer_list<shared_ptr<Sink>> s,
-                       PatternFormatterOptions const&     f,
-                       LogLevel                           t)
-    {
-      Logger* l (Frontend::create_or_get_logger (n, s, f, quill::ClockSource::system ()));
-      l->set_log_level (t);
-      return l;
-    }
+    Logger* logger_ (nullptr);
   }
 
-  logger::
-  logger ()
+  void
+  start_logging ()
   {
     Backend::start ({
       .enable_yield_when_idle               = true,
@@ -50,119 +41,49 @@ namespace launcher
     FileSinkConfig r;
     r.set_filename_append_option (FilenameAppendOption::StartDateTime);
 
-    auto cs (Frontend::create_or_get_sink<ConsoleSink> ("cs",       c));
+    auto cs (Frontend::create_or_get_sink<ConsoleSink> ("cs", c));
     auto fs (Frontend::create_or_get_sink<FileSink> ("cache/launcher.log", r));
+
+    cs->set_log_level_filter (LogLevel::Warning);
 
     PatternFormatterOptions pf (
       "%(time) [%(log_level_short_code)] %(message)",
       "%H:%M:%S.%Qms",
       Timezone::LocalTime);
 
-    // Note that this is the launcher category logger, which its registration
-    // below gets as is, with the console sink.
-    //
     Logger* l (Frontend::create_or_get_logger ("launcher",
                                                {cs, fs},
                                                pf,
-                                               quill::ClockSource::system ()));
+                                               ClockSource::system ()));
 
-    l->set_log_level (LogLevel::TraceL3);
-
-    using namespace categories;
-
-    log::detail::logger<launcher> () =
-      register_category (string (log::policy<launcher>::name),
-                         {fs},
-                         pf,
-                         log::policy<launcher>::threshold);
-
-    log::detail::logger<download> () =
-      register_category (string (log::policy<download>::name),
-                         {fs},
-                         pf,
-                         log::policy<download>::threshold);
-
-    log::detail::logger<cache> () =
-      register_category (string (log::policy<cache>::name),
-                         {fs},
-                         pf,
-                         log::policy<cache>::threshold);
-
-    log::detail::logger<github> () =
-      register_category (string (log::policy<github>::name),
-                         {fs},
-                         pf,
-                         log::policy<github>::threshold);
-
-    log::detail::logger<http> () =
-      register_category (string (log::policy<http>::name),
-                         {fs},
-                         pf,
-                         log::policy<http>::threshold);
-
-    log::detail::logger<manifest> () =
-      register_category (string (log::policy<manifest>::name),
-                         {fs},
-                         pf,
-                         log::policy<manifest>::threshold);
-
-    log::detail::logger<progress> () =
-      register_category (string (log::policy<progress>::name),
-                         {fs},
-                         pf,
-                         log::policy<progress>::threshold);
-
-    log::detail::logger<shortcut> () =
-      register_category (string (log::policy<shortcut>::name),
-                         {cs, fs},
-                         pf,
-                         log::policy<shortcut>::threshold);
-
-    log::detail::logger<steam> () =
-      register_category (string (log::policy<steam>::name),
-                         {fs},
-                         pf,
-                         log::policy<steam>::threshold);
-
-    log::detail::logger<update> () =
-      register_category (string (log::policy<update>::name),
-                         {fs},
-                         pf,
-                         log::policy<update>::threshold);
-
-    // In the development build lower the threshold of every category to the
-    // lowest severity so that we get the whole trace (see log-severity.hxx).
+    // In the development build we get the whole trace.
     //
 #if LAUNCHER_DEVELOP
-    log::detail::logger<launcher> ()->set_log_level (LogLevel::TraceL3);
-    log::detail::logger<cache>    ()->set_log_level (LogLevel::TraceL3);
-    log::detail::logger<download> ()->set_log_level (LogLevel::TraceL3);
-    log::detail::logger<github>   ()->set_log_level (LogLevel::TraceL3);
-    log::detail::logger<http>     ()->set_log_level (LogLevel::TraceL3);
-    log::detail::logger<manifest> ()->set_log_level (LogLevel::TraceL3);
-    log::detail::logger<progress> ()->set_log_level (LogLevel::TraceL3);
-    log::detail::logger<shortcut> ()->set_log_level (LogLevel::TraceL3);
-    log::detail::logger<steam>    ()->set_log_level (LogLevel::TraceL3);
-    log::detail::logger<update>   ()->set_log_level (LogLevel::TraceL3);
+    l->set_log_level (LogLevel::TraceL3);
+#else
+    l->set_log_level (LogLevel::Info);
 #endif
+
+    logger_ = l;
   }
 
-  logger::
-  ~logger ()
+  Logger*
+  logger ()
   {
-    using namespace categories;
+    if (logger_ != nullptr)
+      return logger_;
 
-    log::detail::logger<launcher> () = nullptr;
-    log::detail::logger<cache>    () = nullptr;
-    log::detail::logger<download> () = nullptr;
-    log::detail::logger<github>   () = nullptr;
-    log::detail::logger<http>     () = nullptr;
-    log::detail::logger<manifest> () = nullptr;
-    log::detail::logger<progress> () = nullptr;
-    log::detail::logger<shortcut> () = nullptr;
-    log::detail::logger<steam>    () = nullptr;
-    log::detail::logger<update>   () = nullptr;
+    static Logger* const r ([] ()
+    {
+      Logger* l (
+        Frontend::create_or_get_logger (
+          "null",
+          Frontend::create_or_get_sink<NullSink> ("null")));
 
-    Backend::stop ();
+      l->set_log_level (LogLevel::None);
+      return l;
+    } ());
+
+    return r;
   }
 }

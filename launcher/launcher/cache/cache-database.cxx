@@ -17,8 +17,8 @@ namespace launcher
   cache_database::
   cache_database (const fs::path& d)
   {
-    launcher::log::trace_l2 (categories::cache {},
-                             "constructing cache_database");
+    LOG_TRACE_L2 (logger (),
+                  "constructing cache_database");
     init (d);
   }
 
@@ -28,9 +28,9 @@ namespace launcher
   void cache_database::
   init (const fs::path& d)
   {
-    launcher::log::trace_l1 (categories::cache {},
-                             "initializing cache database at root: {}",
-                             d.string ());
+    LOG_TRACE_L1 (logger (),
+                  "initializing cache database at root: {}",
+                  d.string ());
 
     // Create the cache directory if it doesn't exist yet.
     //
@@ -38,50 +38,50 @@ namespace launcher
 
     if (!fs::exists (c))
     {
-      launcher::log::trace_l2 (categories::cache {},
-                               "cache directory {} does not exist, creating it",
-                               c.string ());
+      LOG_TRACE_L2 (logger (),
+                    "cache directory {} does not exist, creating it",
+                    c.string ());
 
       error_code e;
       fs::create_directories (c, e);
 
       if (e)
       {
-        launcher::log::error (categories::cache {},
-                              "failed to create cache directory: {}",
-                              e.message ());
+        LOG_ERROR (logger (),
+                   "failed to create cache directory: {}",
+                   e.message ());
         throw runtime_error ("failed to create cache directory: " +
                              c.string () + ": " + e.message ());
       }
     }
 
     path_ = c / db_name;
-    launcher::log::debug (categories::cache {},
-                          "resolved database path to: {}",
-                          path_.string ());
+    LOG_DEBUG (logger (),
+               "resolved database path to: {}",
+               path_.string ());
 
     // See if the database exists before opening it, which creates it, since
     // a new database needs its schema.
     //
     bool cr (!fs::exists (path_));
     if (cr)
-      launcher::log::info (categories::cache {},
-                           "database file missing, will bootstrap schema");
+      LOG_INFO (logger (),
+                "database file missing, will bootstrap schema");
 
-    launcher::log::trace_l2 (categories::cache {}, "opening sqlite database");
+    LOG_TRACE_L2 (logger (), "opening sqlite database");
     db_ = make_unique<odb::sqlite::database> (path_.string (),
                                               SQLITE_OPEN_READWRITE |
                                                 SQLITE_OPEN_CREATE);
 
     // Configure SQLite before anything else touches the database.
     //
-    launcher::log::trace_l2 (categories::cache {}, "applying database pragmas");
+    LOG_TRACE_L2 (logger (), "applying database pragmas");
     pragmas ();
 
     if (cr || auto_create)
     {
-      launcher::log::trace_l2 (categories::cache {},
-                               "checking/creating database schema");
+      LOG_TRACE_L2 (logger (),
+                    "checking/creating database schema");
       schema ();
     }
   }
@@ -112,8 +112,8 @@ namespace launcher
         sqlite3_finalize (s);
       }
       else
-        launcher::log::error (categories::cache {},
-                              "sqlite3_prepare_v2 failed during schema check");
+        LOG_ERROR (logger (),
+                   "sqlite3_prepare_v2 failed during schema check");
 
       t.commit ();
     }
@@ -123,16 +123,16 @@ namespace launcher
     //
     if (!ex)
     {
-      launcher::log::info (categories::cache {},
-                           "tables missing, telling ODB to create schema");
+      LOG_INFO (logger (),
+                "tables missing, telling ODB to create schema");
 
       odb::transaction t (db_->begin ());
       odb::schema_catalog::create_schema (*db_);
       t.commit ();
     }
     else
-      launcher::log::trace_l3 (categories::cache {},
-                               "database schema already exists");
+      LOG_TRACE_L3 (logger (),
+                    "database schema already exists");
   }
 
   void cache_database::
@@ -152,15 +152,15 @@ namespace launcher
     //
     if (wal)
     {
-      launcher::log::trace_l3 (categories::cache {}, "enabling WAL mode");
+      LOG_TRACE_L3 (logger (), "enabling WAL mode");
       sqlite3_exec (h, "PRAGMA journal_mode=WAL", nullptr, nullptr, nullptr);
     }
 
     // Trade durability for speed. The database is a cache, so if a crash
     // corrupts it, we can rebuild it by verifying the installed files.
     //
-    launcher::log::trace_l3 (
-      categories::cache {},
+    LOG_TRACE_L3 (
+      logger (),
       "disabling synchronous mode and foreign keys, enabling exclusive locking "
       "and memory temp_store");
 
@@ -177,9 +177,9 @@ namespace launcher
   void cache_database::
   store (const cached_file& f)
   {
-    launcher::log::trace_l3 (categories::cache {},
-                             "storing file in database: {}",
-                             f.path ());
+    LOG_TRACE_L3 (logger (),
+                  "storing file in database: {}",
+                  f.path ());
 
     odb::transaction t (db_->begin ());
 
@@ -192,16 +192,16 @@ namespace launcher
     //
     if (db_->find<cached_file> (f.path ()))
     {
-      launcher::log::trace_l3 (categories::cache {},
-                               "updating existing entry for: {}",
-                               f.path ());
+      LOG_TRACE_L3 (logger (),
+                    "updating existing entry for: {}",
+                    f.path ());
       db_->update (f);
     }
     else
     {
-      launcher::log::trace_l3 (categories::cache {},
-                               "persisting new entry for: {}",
-                               f.path ());
+      LOG_TRACE_L3 (logger (),
+                    "persisting new entry for: {}",
+                    f.path ());
       db_->persist (f);
     }
 
@@ -214,9 +214,9 @@ namespace launcher
     if (fs.empty ())
       return;
 
-    launcher::log::trace_l2 (categories::cache {},
-                             "batch storing {} files in database",
-                             fs.size ());
+    LOG_TRACE_L2 (logger (),
+                  "batch storing {} files in database",
+                  fs.size ());
 
     // Store all the records in a single transaction, which is a lot faster
     // than a transaction per record.
@@ -234,15 +234,15 @@ namespace launcher
     }
 
     t.commit ();
-    launcher::log::trace_l2 (categories::cache {}, "batch store complete");
+    LOG_TRACE_L2 (logger (), "batch store complete");
   }
 
   void cache_database::
   erase (const string& p)
   {
-    launcher::log::trace_l2 (categories::cache {},
-                             "erasing file from database: {}",
-                             p);
+    LOG_TRACE_L2 (logger (),
+                  "erasing file from database: {}",
+                  p);
 
     odb::transaction t (db_->begin ());
     db_->erase<cached_file> (p);
@@ -255,9 +255,9 @@ namespace launcher
     if (ps.empty ())
       return;
 
-    launcher::log::trace_l2 (categories::cache {},
-                             "batch erasing {} files from database",
-                             ps.size ());
+    LOG_TRACE_L2 (logger (),
+                  "batch erasing {} files from database",
+                  ps.size ());
 
     odb::transaction t (db_->begin ());
 
@@ -270,9 +270,9 @@ namespace launcher
   vector<cached_file> cache_database::
   files (component_type c) const
   {
-    launcher::log::trace_l2 (categories::cache {},
-                             "querying all cached files for component {}",
-                             static_cast<int> (c));
+    LOG_TRACE_L2 (logger (),
+                  "querying all cached files for component {}",
+                  static_cast<int> (c));
 
     using query = odb::query<cached_file>;
     vector<cached_file> r;
@@ -286,30 +286,30 @@ namespace launcher
 
     t.commit ();
 
-    launcher::log::trace_l3 (categories::cache {},
-                             "query returned {} files",
-                             r.size ());
+    LOG_TRACE_L3 (logger (),
+                  "query returned {} files",
+                  r.size ());
     return r;
   }
 
   optional<component_version> cache_database::
   version (component_type c) const
   {
-    launcher::log::trace_l3 (categories::cache {},
-                             "querying version for component {}",
-                             static_cast<int> (c));
+    LOG_TRACE_L3 (logger (),
+                  "querying version for component {}",
+                  static_cast<int> (c));
 
     odb::transaction t (db_->begin ());
     shared_ptr<component_version> v (db_->find<component_version> (c));
     t.commit ();
 
     if (v)
-      launcher::log::trace_l3 (categories::cache {},
-                               "component version found: {}",
-                               v->tag ());
+      LOG_TRACE_L3 (logger (),
+                    "component version found: {}",
+                    v->tag ());
     else
-      launcher::log::trace_l3 (categories::cache {},
-                               "component version not found");
+      LOG_TRACE_L3 (logger (),
+                    "component version not found");
 
     return v ? optional<component_version> (*v) : nullopt;
   }
@@ -317,10 +317,10 @@ namespace launcher
   void cache_database::
   version (component_type c, const string& v)
   {
-    launcher::log::info (categories::cache {},
-                         "updating version for component {} to {}",
-                         static_cast<int> (c),
-                         v);
+    LOG_INFO (logger (),
+              "updating version for component {} to {}",
+              static_cast<int> (c),
+              v);
 
     // Update the version if it exists and persist it otherwise (as in
     // store()).
@@ -347,23 +347,23 @@ namespace launcher
   optional<user_setting> cache_database::
   setting (const string& k) const
   {
-    launcher::log::trace_l3 (categories::cache {},
-                             "querying user setting: {}",
-                             k);
+    LOG_TRACE_L3 (logger (),
+                  "querying user setting: {}",
+                  k);
 
     odb::transaction t (db_->begin ());
     shared_ptr<user_setting> s (db_->find<user_setting> (k));
     t.commit ();
 
     if (s)
-      launcher::log::trace_l3 (categories::cache {},
-                               "user setting found: {} = {}",
-                               k,
-                               s->val ());
+      LOG_TRACE_L3 (logger (),
+                    "user setting found: {} = {}",
+                    k,
+                    s->val ());
     else
-      launcher::log::trace_l3 (categories::cache {},
-                               "user setting not found: {}",
-                               k);
+      LOG_TRACE_L3 (logger (),
+                    "user setting not found: {}",
+                    k);
 
     return s ? optional<user_setting> (*s) : nullopt;
   }
@@ -371,9 +371,9 @@ namespace launcher
   string cache_database::
   setting_value (const string& k) const
   {
-    launcher::log::trace_l3 (categories::cache {},
-                             "querying user setting value directly: {}",
-                             k);
+    LOG_TRACE_L3 (logger (),
+                  "querying user setting value directly: {}",
+                  k);
 
     auto s (setting (k));
     return s ? s->val () : string ();
@@ -382,10 +382,10 @@ namespace launcher
   void cache_database::
   setting (const string& k, const string& v)
   {
-    launcher::log::info (categories::cache {},
-                         "writing user setting: {} = {}",
-                         k,
-                         v);
+    LOG_INFO (logger (),
+              "writing user setting: {} = {}",
+              k,
+              v);
 
     // As above.
     //
@@ -395,17 +395,17 @@ namespace launcher
 
     if (e)
     {
-      launcher::log::trace_l3 (categories::cache {},
-                               "updating existing user setting: {}",
-                               k);
+      LOG_TRACE_L3 (logger (),
+                    "updating existing user setting: {}",
+                    k);
       e->val (v);
       db_->update (*e);
     }
     else
     {
-      launcher::log::trace_l3 (categories::cache {},
-                               "persisting new user setting: {}",
-                               k);
+      LOG_TRACE_L3 (logger (),
+                    "persisting new user setting: {}",
+                    k);
       user_setting s (k, v);
       db_->persist (s);
     }

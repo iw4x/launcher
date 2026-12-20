@@ -38,16 +38,16 @@ namespace launcher
       rename (f, t, ec);
 
       if (ec)
-        log::warning (categories::launcher (),
-                      "failed to rename {} to {}: {}",
-                      to_utf8 (f),
-                      to_utf8 (t),
-                      to_utf8_system_message (ec.message ()));
+        LOG_WARNING (logger (),
+                     "failed to rename {} to {}: {}",
+                     to_utf8 (f),
+                     to_utf8 (t),
+                     to_utf8_system_message (ec.message ()));
       else
-        log::info (categories::launcher (),
-                   "renamed {} to {}",
-                   to_utf8 (f),
-                   to_utf8 (t));
+        LOG_INFO (logger (),
+                  "renamed {} to {}",
+                  to_utf8 (f),
+                  to_utf8 (t));
     }
   }
 
@@ -107,10 +107,10 @@ namespace launcher
             "move over " + to_utf8 (t) + " at startup; remove it or make " +
             to_utf8 (l) + " writable");
 
-        log::info (categories::launcher (),
-                   "removed {} which {} supersedes",
-                   to_utf8 (f),
-                   to_utf8 (t));
+        LOG_INFO (logger (),
+                  "removed {} which {} supersedes",
+                  to_utf8 (f),
+                  to_utf8 (t));
 
         continue;
       }
@@ -127,10 +127,10 @@ namespace launcher
           ", which the client would do at startup; move it or make " +
           to_utf8 (l) + " writable");
 
-      log::info (categories::launcher (),
-                 "moved {} to {}",
-                 to_utf8 (f),
-                 to_utf8 (t));
+      LOG_INFO (logger (),
+                "moved {} to {}",
+                to_utf8 (f),
+                to_utf8 (t));
     }
   }
 
@@ -144,10 +144,10 @@ namespace launcher
 
     if (ec)
     {
-      log::warning (categories::launcher (),
-                    "failed to create retired directory {}: {}",
-                    to_utf8 (d),
-                    to_utf8_system_message (ec.message ()));
+      LOG_WARNING (logger (),
+                   "failed to create retired directory {}: {}",
+                   to_utf8 (d),
+                   to_utf8_system_message (ec.message ()));
       return false;
     }
 
@@ -163,16 +163,16 @@ namespace launcher
 
     if (ec)
     {
-      log::warning (categories::launcher (),
-                    "failed to retire {}: {}",
-                    to_utf8 (f),
-                    to_utf8_system_message (ec.message ()));
+      LOG_WARNING (logger (),
+                   "failed to retire {}: {}",
+                   to_utf8 (f),
+                   to_utf8_system_message (ec.message ()));
       return false;
     }
 
-    log::info (categories::launcher (),
-               "retired {} which is in use by another process",
-               to_utf8 (f));
+    LOG_INFO (logger (),
+              "retired {} which is in use by another process",
+              to_utf8 (f));
     return true;
   }
 
@@ -191,14 +191,14 @@ namespace launcher
       remove (i->path (), rc);
 
       if (rc)
-        log::trace_l2 (categories::launcher (),
-                       "retired file {} is still in use: {}",
-                       to_utf8 (i->path ()),
-                       to_utf8_system_message (rc.message ()));
+        LOG_TRACE_L2 (logger (),
+                      "retired file {} is still in use: {}",
+                      to_utf8 (i->path ()),
+                      to_utf8_system_message (rc.message ()));
       else
-        log::trace_l2 (categories::launcher (),
-                       "removed retired file {}",
-                       to_utf8 (i->path ()));
+        LOG_TRACE_L2 (logger (),
+                      "removed retired file {}",
+                      to_utf8 (i->path ()));
     }
   }
 
@@ -226,19 +226,19 @@ namespace launcher
 
     if (exists (d, ec))
     {
-      log::info (categories::launcher (),
-                 "launcher version changed ({} -> {}), wiping local cache "
-                 "directory: {}",
-                 v.empty () ? "none" : v,
-                 version,
-                 to_utf8 (d));
+      LOG_INFO (logger (),
+                "launcher version changed ({} -> {}), wiping local cache "
+                "directory: {}",
+                v.empty () ? "none" : v,
+                version,
+                to_utf8 (d));
 
       remove_all (d, ec);
 
       if (ec)
-        log::warning (categories::launcher (),
-                      "failed to remove cache directory: {}",
-                      to_utf8_system_message (ec.message ()));
+        LOG_WARNING (logger (),
+                     "failed to remove cache directory: {}",
+                     to_utf8_system_message (ec.message ()));
 
       create_directories (d, ec);
     }

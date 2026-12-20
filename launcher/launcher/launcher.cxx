@@ -84,36 +84,6 @@ namespace launcher
     constexpr std::uint32_t steam_app_id      = 10190;
 #endif
 
-    // Log in the launcher category.
-    //
-    constexpr auto
-    info ([] (auto&&... args)
-    {
-      log::info (categories::launcher (),
-                 std::forward<decltype (args)> (args)...);
-    });
-
-    constexpr auto
-    trace_l2 ([] (auto&&... args)
-    {
-      log::trace_l2 (categories::launcher (),
-                     std::forward<decltype (args)> (args)...);
-    });
-
-    constexpr auto
-    error ([] (auto&&... args)
-    {
-      log::error (categories::launcher (),
-                  std::forward<decltype (args)> (args)...);
-    });
-
-    constexpr auto
-    warning ([] (auto&&... args)
-    {
-      log::warning (categories::launcher (),
-                  std::forward<decltype (args)> (args)...);
-    });
-
     // Return the path of the running executable.
     //
     path
@@ -162,7 +132,7 @@ namespace launcher
                             "failed to change working directory to: " +
                               to_utf8 (d));
 
-      trace_l2 ("changed working directory to: {}", to_utf8 (d));
+      LOG_TRACE_L2 (logger (), "changed working directory to: {}", to_utf8 (d));
     }
 
     // Show the wait for the GitHub rate limit to reset in a dialog, starting
@@ -222,16 +192,17 @@ namespace launcher
     {
       if (opt.arch_specified ())
       {
-        info ("client selected on the command line: {}",
-              to_string (opt.arch ()));
+        LOG_INFO (logger (), "client selected on the command line: {}",
+                  to_string (opt.arch ()));
 
         return opt.arch ();
       }
 
       if (!interactive ())
       {
-        warning ("no terminal to prompt on, assuming the {} client",
-                 to_string (architecture::x86));
+        LOG_WARNING (logger (),
+                     "no terminal to prompt on, assuming the {} client",
+                     to_string (architecture::x86));
 
         return architecture::x86;
       }
@@ -239,9 +210,10 @@ namespace launcher
       optional<architecture> a (prompt_architecture ());
 
       if (a)
-        info ("client selected at the prompt: {}", to_string (*a));
+        LOG_INFO (logger (),
+                  "client selected at the prompt: {}", to_string (*a));
       else
-        info ("launch cancelled at the client prompt");
+        LOG_INFO (logger (), "launch cancelled at the client prompt");
 
       return a;
     }
@@ -292,9 +264,10 @@ namespace launcher
                       progress_coordinator& pc,
                       vector<string> args)
   {
-    info ("checking for launcher updates (prerelease: {}, update_only: {})",
-          p,
-          o);
+    LOG_INFO (logger (),
+              "checking for launcher updates (prerelease: {}, update_only: {})",
+              p,
+              o);
 
     auto uc (make_update_coordinator (io));
     uc->set_include_prerelease (p);
@@ -308,11 +281,12 @@ namespace launcher
 
     if (s == update_status::up_to_date)
     {
-      info ("launcher is up to date");
+      LOG_INFO (logger (), "launcher is up to date");
       co_return false;
     }
 
-    info ("launcher update available, proceeding with installation");
+    LOG_INFO (logger (),
+              "launcher update available, proceeding with installation");
 
     uc->set_progress_coordinator (&pc);
     pc.start ();
@@ -324,15 +298,16 @@ namespace launcher
     if (!r.success)
       throw runtime_error ("update failed to install: " + r.error_message);
 
-    info ("restarting into new launcher version");
+    LOG_INFO (logger (), "restarting into new launcher version");
 
     // Pass our arguments on so that the new launcher starts the same client
     // (e.g., with the --arch of a shortcut).
     //
     if (!uc->restart (args))
     {
-      warning ("failed to restart into new launcher version, continuing "
-               "with this one");
+      LOG_WARNING (logger (),
+                   "failed to restart into new launcher version, continuing "
+                   "with this one");
       co_return false;
     }
 
@@ -477,7 +452,8 @@ namespace launcher
       if (ts.empty ())
         break;
 
-      info ("executing download batch ({} queued files)", ts.size ());
+      LOG_INFO (logger (),
+                "executing download batch ({} queued files)", ts.size ());
       pc.start ();
 
       auto ml ([&io, &ts, &pc] () -> asio::awaitable<void>
@@ -550,7 +526,7 @@ namespace launcher
       throw runtime_error (std::to_string (fc) +
                            " downloads failed permanently after retries");
 
-    info ("validating and applying staged files...");
+    LOG_INFO (logger (), "validating and applying staged files...");
 
     unordered_map<string, const manifest_archive*> am;
 
@@ -632,7 +608,8 @@ namespace launcher
       //
       if (const manifest_archive* a = archive (d))
       {
-        info ("extracting downloaded archive: {}", to_utf8 (d.tmp));
+        LOG_INFO (logger (),
+                  "extracting downloaded archive: {}", to_utf8 (d.tmp));
 
         vector<path> efs (
           co_await manifest_coordinator::extract_archive (*a, d.tmp, ir));
@@ -661,7 +638,7 @@ namespace launcher
                 path root,
                 bool pre)
   {
-    info ("synchronizing client component...");
+    LOG_INFO (logger (), "synchronizing client component...");
 
     auto rel (co_await gh.fetch_latest_release (github_org, client_repo, pre));
     bool out (cc.outdated (component_type::client, rel.tag_name));
@@ -674,11 +651,12 @@ namespace launcher
 
       if (ok)
       {
-        info ("client components are valid and up to date");
+        LOG_INFO (logger (), "client components are valid and up to date");
         co_return;
       }
 
-      warning ("client physical audit failed, forcing reconcile");
+      LOG_WARNING (logger (),
+                   "client physical audit failed, forcing reconcile");
     }
 
     auto ms (co_await gh.fetch_manifest (rel));
@@ -728,12 +706,12 @@ namespace launcher
       remove (p, ec);
 
       if (ec)
-        warning ("failed to remove stale {} file {}: {}",
-                 what,
-                 f.path (),
-                 to_utf8_system_message (ec.message ()));
+        LOG_WARNING (logger (), "failed to remove stale {} file {}: {}",
+                     what,
+                     f.path (),
+                     to_utf8_system_message (ec.message ()));
       else
-        trace_l2 ("removed stale {} file: {}", what, f.path ());
+        LOG_TRACE_L2 (logger (), "removed stale {} file: {}", what, f.path ());
 
       cc.forget (p);
     }
@@ -758,7 +736,7 @@ namespace launcher
                         vector<string> exclude = {},
                         vector<pair<string, string>> rename = {})
   {
-    info ("synchronizing {} component...", what);
+    LOG_INFO (logger (), "synchronizing {} component...", what);
 
     auto rel (co_await gh.fetch_latest_release (org, repo, pre));
 
@@ -774,11 +752,12 @@ namespace launcher
 
       if (ok)
       {
-        info ("{} components are valid and up to date", what);
+        LOG_INFO (logger (), "{} components are valid and up to date", what);
         co_return;
       }
 
-      warning ("{} physical audit failed, forcing reconcile", what);
+      LOG_WARNING (logger (),
+                   "{} physical audit failed, forcing reconcile", what);
     }
 
     auto it (ranges::find_if (rel.assets, [] (const auto& a)
@@ -871,7 +850,7 @@ namespace launcher
                   path root,
                   bool pre)
   {
-    info ("synchronizing rawfiles component...");
+    LOG_INFO (logger (), "synchronizing rawfiles component...");
 
     auto rel (co_await gh.fetch_latest_release (github_org, rawfiles_repo, pre));
     bool out (cc.outdated (component_type::rawfiles, rel.tag_name));
@@ -884,11 +863,12 @@ namespace launcher
 
       if (ok)
       {
-        info ("rawfiles components are valid and up to date");
+        LOG_INFO (logger (), "rawfiles components are valid and up to date");
         co_return;
       }
 
-      warning ("rawfiles physical audit failed, forcing reconcile");
+      LOG_WARNING (logger (),
+                   "rawfiles physical audit failed, forcing reconcile");
     }
 
     auto ms (co_await gh.fetch_manifest (rel));
@@ -977,7 +957,7 @@ namespace launcher
             cache_coordinator& cc,
             path root)
   {
-    info ("synchronizing dlc component...");
+    LOG_INFO (logger (), "synchronizing dlc component...");
 
     auto ms (co_await hc.get (cdn_manifest_url));
     manifest dlc (ms, manifest_format::dlc);
@@ -1048,7 +1028,7 @@ namespace launcher
                 path root,
                 bool pre)
   {
-    info ("synchronizing linux steam helper component...");
+    LOG_INFO (logger (), "synchronizing linux steam helper component...");
 
     auto rel (co_await gh.fetch_latest_release (github_org, steam_helper_repo, pre));
     bool out (cc.outdated (component_type::helper, rel.tag_name));
@@ -1065,11 +1045,13 @@ namespace launcher
       //
       if (ok && exists (root / steam_helper_probe))
       {
-        info ("steam helper components are valid and up to date");
+        LOG_INFO (logger (),
+                  "steam helper components are valid and up to date");
         co_return;
       }
 
-      warning ("steam helper physical audit failed, forcing reconcile");
+      LOG_WARNING (logger (),
+                   "steam helper physical audit failed, forcing reconcile");
     }
 
     manifest m;
@@ -1147,13 +1129,14 @@ namespace launcher
     if (const char* h = getenv ("HOME"))
       steam_root = path (h) / ".steam" / "steam";
 
-    info ("launching {} via proton", to_utf8 (bin));
+    LOG_INFO (logger (), "launching {} via proton", to_utf8 (bin));
 
     bool ok (co_await proton.complete_launch (steam_root, bin, steam_app_id, args));
 
     if (!ok)
     {
-      warning ("proton execution failed, attempting fallback to wine");
+      LOG_WARNING (logger (),
+                   "proton execution failed, attempting fallback to wine");
 
       path wine_exe (bp::environment::find_executable ("wine").native ());
 
@@ -1173,18 +1156,19 @@ namespace launcher
       wa.push_back (to_utf8 (bin));
       wa.insert (wa.end (), args.begin (), args.end ());
 
-      info ("launching via wine: {} {}", to_utf8 (wine_exe), to_utf8 (bin));
+      LOG_INFO (logger (),
+                "launching via wine: {} {}", to_utf8 (wine_exe), to_utf8 (bin));
 
       bp::process (io,
                    bp::filesystem::path (wine_exe.native ()),
                    wa,
                    bp::process_start_dir (root.native ())).detach ();
 
-      info ("wine game process spawned");
+      LOG_INFO (logger (), "wine game process spawned");
     }
     else
     {
-      info ("proton execution initiated");
+      LOG_INFO (logger (), "proton execution initiated");
     }
   }
 #else
@@ -1208,7 +1192,7 @@ namespace launcher
                           "failed to canonicalize game binary path: " +
                             to_utf8 (f));
 
-    info ("launching native game process: {}", to_utf8 (bin));
+    LOG_INFO (logger (), "launching native game process: {}", to_utf8 (bin));
 
     // Note that Boost.Process converts the arguments from UTF-8 for
     // CreateProcessW(), so they can represent any path and argument (e.g.,
@@ -1219,7 +1203,7 @@ namespace launcher
                  args,
                  bp::process_start_dir (root.native ())).detach ();
 
-    info ("native game process spawned");
+    LOG_INFO (logger (), "native game process spawned");
 
     co_return;
   }
@@ -1324,9 +1308,9 @@ try
     create_directories (path ("cache"), ec);
   }
 
-  active_logger = new logger;
+  start_logging ();
 
-  info ("installation root: {}", to_utf8 (root));
+  LOG_INFO (logger (), "installation root: {}", to_utf8 (root));
 
   ins.remove_retired ();
 
@@ -1439,9 +1423,9 @@ try
         }
         catch (const exception& e)
         {
-          warning ("unable to update {}: {}",
-                   what,
-                   to_utf8_system_message (e.what ()));
+          LOG_WARNING (logger (), "unable to update {}: {}",
+                       what,
+                       to_utf8_system_message (e.what ()));
 
           failures.push_back ({c, std::move (what), current_exception ()});
         }
@@ -1506,11 +1490,12 @@ try
     }
 
     if (failures.empty ())
-      info ("all components synchronized and up to date");
+      LOG_INFO (logger (), "all components synchronized and up to date");
   }
   else
   {
-    info ("skipping remote checks and reconciliation (--skip-remote)");
+    LOG_INFO (logger (),
+              "skipping remote checks and reconciliation (--skip-remote)");
   }
 
   if (!opt.no_connect_protocol ())
@@ -1527,7 +1512,8 @@ try
     if (!failures.empty ())
       rethrow_exception (failures.front ().error);
 
-    info ("updates completed, skipping game launch as requested and exiting");
+    LOG_INFO (logger (),
+              "updates completed, skipping game launch as requested and exiting");
     return 0;
   }
 
@@ -1557,13 +1543,14 @@ try
 
         if (!cc.installed (f.component))
         {
-          error ("{} is not installed and could not be updated",
-                 f.what);
+          LOG_ERROR (logger (), "{} is not installed and could not be updated",
+                     f.what);
           rethrow_exception (f.error);
         }
 
-        warning ("launching the installed {} since it could not be updated",
-                 f.what);
+        LOG_WARNING (logger (),
+                     "launching the installed {} since it could not be updated",
+                     f.what);
       }
     }
   }
@@ -1589,7 +1576,7 @@ try
   if (exec_ex)
     rethrow_exception (exec_ex);
 
-  info ("execution payload dispatched, terminating launcher");
+  LOG_INFO (logger (), "execution payload dispatched, terminating launcher");
 
   return 0;
 }
@@ -1600,18 +1587,19 @@ catch (const cli::exception& ex)
 }
 catch (const exception& ex)
 {
-  error ("exception caught in main: {}",
-         to_utf8_system_message (ex.what ()));
-  error ("please report this to the IW4x developers on Discord: "
-         "https://discord.com/invite/2ETE8engZM");
+  LOG_ERROR (logger (), "exception caught in main: {}",
+             to_utf8_system_message (ex.what ()));
+  LOG_ERROR (logger (), "please report this to the IW4x developers on Discord: "
+             "https://discord.com/invite/2ETE8engZM");
   return 1;
 }
 catch (...)
 {
-  error ("You've run into a launcher bug we didn't see coming. Since this "
-         "isn't something a restart can fix, please report it to our team so "
-         "we can investigate.");
-  error ("please report this to the IW4x developers on Discord: "
-         "https://discord.com/invite/2ETE8engZM");
+  LOG_ERROR (logger (),
+             "You've run into a launcher bug we didn't see coming. Since this "
+             "isn't something a restart can fix, please report it to our team so "
+             "we can investigate.");
+  LOG_ERROR (logger (), "please report this to the IW4x developers on Discord: "
+             "https://discord.com/invite/2ETE8engZM");
   return 1;
 }

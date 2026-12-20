@@ -107,7 +107,7 @@ namespace launcher
     }
     catch (const exception& ex)
     {
-      launcher::log::error (categories::steam{}, "failed to create steam_appid.txt: {}", ex.what ());
+      LOG_ERROR (logger (), "failed to create steam_appid.txt: {}", ex.what ());
       co_return false;
     }
 
@@ -122,9 +122,9 @@ namespace launcher
     {
       // Without it only the probe below fails, so we carry on.
       //
-      launcher::log::warning (categories::steam{},
-                              "failed to create steam_appid.txt in launcher directory: {}",
-                              ex.what ());
+      LOG_WARNING (logger (),
+                   "failed to create steam_appid.txt in launcher directory: {}",
+                   ex.what ());
     }
 
     // The helper initializes the Steam API through Proton, which only
@@ -134,9 +134,9 @@ namespace launcher
 
     if (!fs::exists (h))
     {
-      launcher::log::warning (categories::steam{},
-                              "steam helper not found at {}, assuming Steam is not running",
-                              h.string ());
+      LOG_WARNING (logger (),
+                   "steam helper not found at {}, assuming Steam is not running",
+                   h.string ());
       co_return false;
     }
 
@@ -152,7 +152,7 @@ namespace launcher
     }
     else
     {
-      launcher::log::error (categories::steam{}, "failed to check steam status");
+      LOG_ERROR (logger (), "failed to check steam status");
       co_return false;
     }
   }
@@ -175,7 +175,7 @@ namespace launcher
 
     if (!p)
     {
-      launcher::log::error (categories::steam{}, "no suitable proton version found");
+      LOG_ERROR (logger (), "no suitable proton version found");
       co_return false;
     }
 
@@ -197,11 +197,11 @@ namespace launcher
     if (companion_installed (gd) && !companion_active ())
     {
       if (parent)
-        launcher::log::warning (categories::steam{},
-                                "steam started the launcher without companion, so steam friends will not see the game being played");
+        LOG_WARNING (logger (),
+                     "steam started the launcher without companion, so steam friends will not see the game being played");
       else if (!co_await start_steam (gd))
-        launcher::log::warning (categories::steam{},
-                                "failed to start steam with companion, steam friends will not see the game being played");
+        LOG_WARNING (logger (),
+                     "failed to start steam with companion, steam friends will not see the game being played");
     }
 
     bool r (co_await setup_for_launch (e, gd, ld));
@@ -210,8 +210,8 @@ namespace launcher
     //
     if (!r && parent)
     {
-      launcher::log::warning (categories::steam{},
-                              "steam helper did not find the steam that started the launcher, launching anyway");
+      LOG_WARNING (logger (),
+                   "steam helper did not find the steam that started the launcher, launching anyway");
     }
     else if (!r)
     {
@@ -219,8 +219,8 @@ namespace launcher
       //
       if (!co_await start_steam (gd))
       {
-        launcher::log::warning (categories::steam{},
-                                "failed to start steam. launching anyway, steam features may not work");
+        LOG_WARNING (logger (),
+                     "failed to start steam. launching anyway, steam features may not work");
       }
       else
       {
@@ -271,8 +271,8 @@ namespace launcher
       {
         if (chrono::steady_clock::now () >= d)
         {
-          launcher::log::error (categories::steam{},
-                                "companion did not become active in steam");
+          LOG_ERROR (logger (),
+                     "companion did not become active in steam");
           co_return false;
         }
 
@@ -280,12 +280,12 @@ namespace launcher
         co_await t.async_wait (asio::use_awaitable);
       }
 
-      launcher::log::info (categories::steam{}, "companion is active in steam");
+      LOG_INFO (logger (), "companion is active in steam");
       co_return true;
     }
     catch (const exception& ex)
     {
-      launcher::log::error (categories::steam{}, "failed to start steam: {}", ex.what ());
+      LOG_ERROR (logger (), "failed to start steam: {}", ex.what ());
       co_return false;
     }
   }
