@@ -1320,63 +1320,6 @@ try
 
   installation ins (root);
 
-  // Make sure the launcher is in the game directory before we create our
-  // cache there and install the clients into it. Users regularly run it
-  // from wherever they downloaded it to or from the directory that they
-  // extracted it into within the game directory. In the latter case point
-  // them to the game directory.
-  //
-  if (!ins.contains_game ())
-  {
-    string e ("no iw4mp.exe in '" + to_utf8 (root) + "'");
-    vector<string> is;
-
-    path p (root.parent_path ());
-
-    if (p != root && installation (p).contains_game ())
-    {
-      is.push_back ("Modern Warfare 2 is in parent directory '" +
-                    to_utf8 (p) + "'");
-      is.push_back ("consider moving " +
-                    to_utf8 (self_path ().filename ()) + " there");
-    }
-    else
-      is.push_back ("launcher must be in Modern Warfare 2 directory, next "
-                    "to iw4mp.exe");
-
-    cerr << "error: " << e << endl;
-
-    for (const string& i: is)
-      cerr << "  info: " << i << endl;
-
-#ifdef _WIN32
-    // If the console is ours alone, then we were started from Explorer
-    // (e.g., by double-clicking) and the console window closes as soon as
-    // we exit, taking the diagnostics with it. So in this case we also show
-    // them in a message box.
-    //
-    DWORD ps[2];
-    if (GetConsoleProcessList (ps, 2) == 1)
-    {
-      string m (e);
-      m += '\n';
-
-      for (const string& i: is)
-      {
-        m += '\n';
-        m += i;
-      }
-
-      MessageBoxW (nullptr,
-                   from_utf8 (m).wstring ().c_str (),
-                   L"IW4x Launcher",
-                   MB_OK | MB_ICONERROR);
-    }
-#endif
-
-    return 1;
-  }
-
   {
     error_code ec;
     create_directories (path ("cache"), ec);
