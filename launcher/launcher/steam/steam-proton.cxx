@@ -66,19 +66,6 @@ namespace launcher
     }
   }
 
-  string
-  to_string (proton_status s)
-  {
-    switch (s)
-    {
-      case proton_status::not_found:    return "not-found";
-      case proton_status::found:        return "found";
-      case proton_status::incompatible: return "incompatible";
-    }
-
-    return "unknown";
-  }
-
   optional<string>
   steam_helper_file (const string& a)
   {
@@ -97,19 +84,6 @@ namespace launcher
     }
 
     return nullopt;
-  }
-
-  string
-  to_string (ghost_result r)
-  {
-    switch (r)
-    {
-      case ghost_result::steam_running:     return "steam-running";
-      case ghost_result::steam_not_running: return "steam-not-running";
-      case ghost_result::error:             return "error";
-    }
-
-    return "unknown";
   }
 
   ghost_result
@@ -203,13 +177,6 @@ namespace launcher
     {
       launcher::log::trace_l3 (categories::steam{}, "applying PROTON_FORCE_LARGE_ADDRESS_AWARE=1 for steam deck");
       env["PROTON_FORCE_LARGE_ADDRESS_AWARE"] = "1";
-    }
-
-    if (enable_logging)
-    {
-      launcher::log::trace_l3 (categories::steam{}, "enabling proton logging to {}", log_dir.string ());
-      env["PROTON_LOG"] = "1";
-      env["PROTON_LOG_DIR"] = log_dir.string ();
     }
 
     return env;
@@ -419,8 +386,7 @@ namespace launcher
   proton_environment proton_manager::
   build_environment (const fs::path& steam_path,
                      const proton_version& proton,
-                     uint32_t appid,
-                     bool enable_logging)
+                     uint32_t appid)
   {
     launcher::log::trace_l2 (categories::steam{}, "building base proton environment for appid {}", appid);
     proton_environment env;
@@ -435,10 +401,6 @@ namespace launcher
     env.client_install_path = steam_path;
     env.proton_bin = proton.path / "proton";
     env.appid = appid;
-    env.enable_logging = enable_logging;
-
-    if (enable_logging)
-      env.log_dir = fs::current_path () / "proton_logs";
 
     launcher::log::trace_l3 (categories::steam{}, "proton_bin set to: {}", env.proton_bin.string ());
     return env;

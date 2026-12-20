@@ -26,6 +26,19 @@ namespace
     exit (1);
   }
 
+  const char*
+  to_string (ghost_result r)
+  {
+    switch (r)
+    {
+      case ghost_result::steam_running:     return "steam-running";
+      case ghost_result::steam_not_running: return "steam-not-running";
+      case ghost_result::error:             return "error";
+    }
+
+    return "unknown";
+  }
+
   // Print the Proton installations of the Steam installed in sr, best
   // first.
   //

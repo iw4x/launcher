@@ -3,8 +3,6 @@
 
 #pragma once
 
-#include <launcher/steam/steam-types.hxx>
-
 #include <boost/asio/awaitable.hpp>
 #include <boost/asio/io_context.hpp>
 
@@ -18,20 +16,6 @@ namespace launcher
 {
   namespace fs = std::filesystem;
   namespace asio = boost::asio;
-
-  // Outcome of looking for Proton.
-  //
-  // @@ Nothing uses this enumeration.
-  //
-  enum class proton_status
-  {
-    not_found,       // Not installed.
-    found,           // Installed and usable.
-    incompatible     // Installed but unusable.
-  };
-
-  std::string
-  to_string (proton_status);
 
   // Proton installation in steamapps/common/.
   //
@@ -62,11 +46,9 @@ namespace launcher
     fs::path client_install_path;      // Steam client directory.
     fs::path proton_bin;               // The proton script.
     std::uint32_t appid;
-    bool enable_logging;
-    fs::path log_dir;                  // If logging is enabled.
 
     proton_environment ()
-      : appid (0), enable_logging (false) {}
+      : appid (0) {}
 
     // Return the variables to add to the environment of a program run
     // through Proton.
@@ -101,9 +83,6 @@ namespace launcher
     steam_not_running,
     error               // We could not run the probe.
   };
-
-  std::string
-  to_string (ghost_result);
 
   // Return the outcome that the exit status of the Steam probe reports. The
   // probe exits with 0 only if it initializes the Steam API, which is all
@@ -140,15 +119,12 @@ namespace launcher
     asio::awaitable<std::optional<proton_version>>
     find_best_proton (fs::path steam_path);
 
-    // Return the environment for running the app through proton. If
-    // enable_logging is true, then Proton logs into proton_logs/ in the
-    // current directory.
+    // Return the environment for running the app through proton.
     //
     proton_environment
     build_environment (const fs::path& steam_path,
                        const proton_version& proton,
-                       std::uint32_t appid,
-                       bool enable_logging = false);
+                       std::uint32_t appid);
 
     // Write the app id into steam_appid.txt in directory. The Steam API
     // reads it to find out which app it runs as. Throw std::runtime_error

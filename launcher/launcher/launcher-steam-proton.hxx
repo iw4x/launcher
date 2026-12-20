@@ -4,7 +4,6 @@
 #pragma once
 
 #include <launcher/steam/steam-proton.hxx>
-#include <launcher/steam/steam-types.hxx>
 
 #include <boost/asio/awaitable.hpp>
 #include <boost/asio/io_context.hpp>
@@ -37,27 +36,6 @@ namespace launcher
 
     proton_coordinator (const proton_coordinator&) = delete;
     proton_coordinator& operator= (const proton_coordinator&) = delete;
-
-    // In the verbose mode we log each step of the launch.
-    //
-    void
-    set_verbose (bool v);
-
-    bool
-    verbose () const;
-
-    // Have Proton write its logs (see proton_manager::build_environment()).
-    //
-    void
-    set_enable_logging (bool v);
-
-    bool
-    enable_logging () const;
-
-    // Return the Proton installations of the Steam installation, best first.
-    //
-    asio::awaitable<std::vector<version_type>>
-    detect_versions (fs::path steam_path);
 
     // Return the best Proton installation, if any.
     //
@@ -102,13 +80,6 @@ namespace launcher
                      std::uint32_t appid,
                      std::vector<std::string> args = {});
 
-    // Return true if our Steam helper finds Steam running (see
-    // proton_manager::run_ghost_process()).
-    //
-    asio::awaitable<bool>
-    is_steam_running (environment_type env,
-                      fs::path steam_helper_exe);
-
     // Start the native Steam client, through Companion if the game directory
     // has it, in which case wait for its module to become active. Return
     // false if Steam could not be started.
@@ -116,17 +87,8 @@ namespace launcher
     asio::awaitable<bool>
     start_steam (fs::path game_directory);
 
-    manager_type&
-    manager ();
-
-    const manager_type&
-    manager () const;
-
   private:
     asio::io_context& ioc_;
     manager_type manager_;
-
-    bool verbose_;
-    bool logging_;
   };
 }

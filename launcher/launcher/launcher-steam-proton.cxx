@@ -75,40 +75,8 @@ namespace launcher
   proton_coordinator::
   proton_coordinator (asio::io_context& c, bool fsr)
     : ioc_ (c),
-      manager_ (c, fsr),
-      verbose_ (false),
-      logging_ (false)
+      manager_ (c, fsr)
   {
-  }
-
-  void proton_coordinator::
-  set_verbose (bool v)
-  {
-    verbose_ = v;
-  }
-
-  bool proton_coordinator::
-  verbose () const
-  {
-    return verbose_;
-  }
-
-  void proton_coordinator::
-  set_enable_logging (bool v)
-  {
-    logging_ = v;
-  }
-
-  bool proton_coordinator::
-  enable_logging () const
-  {
-    return logging_;
-  }
-
-  asio::awaitable<vector<proton_coordinator::version_type>> proton_coordinator::
-  detect_versions (fs::path sp)
-  {
-    co_return co_await manager_.detect_proton_versions (sp);
   }
 
   asio::awaitable<optional<proton_coordinator::version_type>> proton_coordinator::
@@ -122,7 +90,7 @@ namespace launcher
                        const version_type& p,
                        uint32_t id)
   {
-    return manager_.build_environment (sp, p, id, logging_);
+    return manager_.build_environment (sp, p, id);
   }
 
   asio::awaitable<bool> proton_coordinator::
@@ -130,18 +98,12 @@ namespace launcher
                     fs::path gd,
                     fs::path ld)
   {
-    if (verbose_)
-      launcher::log::info (categories::steam{}, "setting up for launch");
-
     // The game runs in its directory and without steam_appid.txt there its
     // SteamAPI_Init() fails.
     //
     try
     {
       co_await manager_.create_steam_appid (gd, e.appid);
-
-      if (verbose_)
-        launcher::log::info (categories::steam{}, "created steam_appid.txt in game directory");
     }
     catch (const exception& ex)
     {
@@ -155,9 +117,6 @@ namespace launcher
     try
     {
       co_await manager_.create_steam_appid (ld, e.appid);
-
-      if (verbose_)
-        launcher::log::info (categories::steam{}, "created steam_appid.txt in launcher directory");
     }
     catch (const exception& ex)
     {
@@ -181,23 +140,14 @@ namespace launcher
       co_return false;
     }
 
-    if (verbose_)
-      launcher::log::info (categories::steam{}, "running ghost process to check steam status");
-
     auto r (co_await manager_.run_ghost_process (e, h));
 
     if (r == ghost_result::steam_running)
     {
-      if (verbose_)
-        launcher::log::info (categories::steam{}, "steam is running and initialized");
-
       co_return true;
     }
     else if (r == ghost_result::steam_not_running)
     {
-      if (verbose_)
-        launcher::log::info (categories::steam{}, "steam is not running");
-
       co_return false;
     }
     else
@@ -212,20 +162,6 @@ namespace launcher
           fs::path x,
           vector<string> as)
   {
-    if (verbose_)
-    {
-      launcher::log::info (categories::steam{},
-                           "launching through proton, executable: {}, proton: {}",
-                           x.string (), e.proton_bin.string ());
-
-      if (!as.empty ())
-      {
-        string args;
-        for (const auto& a : as) args += " " + a;
-        launcher::log::info (categories::steam{}, "  arguments:{}", args);
-      }
-    }
-
     co_return co_await manager_.launch_through_proton (e, x, as);
   }
 
@@ -235,9 +171,6 @@ namespace launcher
                    uint32_t id,
                    vector<string> as)
   {
-    if (verbose_)
-      launcher::log::info (categories::steam{}, "detecting proton versions");
-
     auto p (co_await find_best_version (sp));
 
     if (!p)
@@ -245,9 +178,6 @@ namespace launcher
       launcher::log::error (categories::steam{}, "no suitable proton version found");
       co_return false;
     }
-
-    if (verbose_)
-      launcher::log::info (categories::steam{}, "using proton: {}", p->name);
 
     auto e (prepare_environment (sp, *p, id));
 
@@ -287,10 +217,6 @@ namespace launcher
     {
       // Start Steam, which the game requires, and check again.
       //
-      if (verbose_)
-        launcher::log::info (categories::steam{},
-                             "steam is not running, attempting to start Steam");
-
       if (!co_await start_steam (gd))
       {
         launcher::log::warning (categories::steam{},
@@ -300,28 +226,14 @@ namespace launcher
       {
         // Give Steam some time to initialize before we check again.
         //
-        if (verbose_)
-          launcher::log::info (categories::steam{}, "waiting for steam to initialize");
-
         asio::steady_timer t (ioc_, 5s);
         co_await t.async_wait (asio::use_awaitable);
 
-        r = (co_await setup_for_launch (e, gd, ld));
-
-        if (r && verbose_)
-          launcher::log::info (categories::steam{}, "steam is now running");
+        co_await setup_for_launch (e, gd, ld);
       }
     }
 
     co_return co_await launch (e, x, as);
-  }
-
-  asio::awaitable<bool> proton_coordinator::
-  is_steam_running (environment_type e,
-                    fs::path h)
-  {
-    auto r (co_await manager_.run_ghost_process (e, h));
-    co_return r == ghost_result::steam_running;
   }
 
   asio::awaitable<bool> proton_coordinator::
@@ -337,10 +249,6 @@ namespace launcher
         start_detached (companion_program (gd).string (), {"--steam"});
       else
         start_detached ("steam", {});
-
-      if (verbose_)
-        launcher::log::info (categories::steam{},
-                             c ? "steam started with companion" : "steam started");
 
       if (!c)
       {
@@ -380,17 +288,5 @@ namespace launcher
       launcher::log::error (categories::steam{}, "failed to start steam: {}", ex.what ());
       co_return false;
     }
-  }
-
-  proton_coordinator::manager_type& proton_coordinator::
-  manager ()
-  {
-    return manager_;
-  }
-
-  const proton_coordinator::manager_type& proton_coordinator::
-  manager () const
-  {
-    return manager_;
   }
 }
