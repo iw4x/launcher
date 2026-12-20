@@ -41,12 +41,6 @@ namespace launcher
     std::vector<char>
     serialize () const;
 
-    bool
-    empty () const noexcept;
-
-    std::size_t
-    size () const noexcept;
-
     // Return the keys in the entry order.
     //
     std::vector<std::string>

@@ -133,7 +133,6 @@ namespace
   print_tree (const vdf_object& o, size_t indent)
   {
     vector<string> ks (o.keys ());
-    assert (ks.size () == o.size () && ks.empty () == o.empty ());
 
     string in (indent, ' ');
 
@@ -145,7 +144,7 @@ namespace
 
       assert ((v != nullptr) + (s != nullptr) + (n != nullptr) == 1);
 
-      if (v != nullptr && v->empty ())
+      if (v != nullptr && v->keys ().empty ())
         cout << in << k << " {}" << endl;
       else if (v != nullptr)
       {

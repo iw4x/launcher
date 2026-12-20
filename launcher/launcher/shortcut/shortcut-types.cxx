@@ -18,10 +18,4 @@ namespace launcher
 
     return "";
   }
-
-  ostream&
-  operator<< (ostream& o, shortcut_scope s)
-  {
-    return o << to_string (s);
-  }
 }

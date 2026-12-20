@@ -173,18 +173,6 @@ namespace launcher
     return d;
   }
 
-  bool vdf_object::
-  empty () const noexcept
-  {
-    return es_.empty ();
-  }
-
-  size_t vdf_object::
-  size () const noexcept
-  {
-    return es_.size ();
-  }
-
   vector<std::string> vdf_object::
   keys () const
   {

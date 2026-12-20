@@ -4,7 +4,6 @@
 #pragma once
 
 #include <filesystem>
-#include <ostream>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -23,9 +22,6 @@ namespace launcher
 
   std::string_view
   to_string (shortcut_scope) noexcept;
-
-  std::ostream&
-  operator<< (std::ostream&, shortcut_scope);
 
   // Shortcut description, installed by shortcut_writer in the desktop
   // environment and by steam_shortcuts in the Steam library.

@@ -6,7 +6,6 @@
 #include <cstdint>
 #include <filesystem>
 #include <optional>
-#include <ostream>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -33,9 +32,6 @@ namespace launcher
 
   std::string_view
   to_string (steam_status) noexcept;
-
-  std::ostream&
-  operator<< (std::ostream&, steam_status);
 
   // Non-Steam game entries in the Steam library, one list per account
   // (userdata/<account>/config/shortcuts.vdf), together with their library

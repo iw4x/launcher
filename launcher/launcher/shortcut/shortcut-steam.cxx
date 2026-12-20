@@ -544,12 +544,6 @@ namespace launcher
     return "";
   }
 
-  ostream&
-  operator<< (ostream& o, steam_status s)
-  {
-    return o << to_string (s);
-  }
-
   int32_t steam_shortcuts::
   app_id (const string& exe, const string& name)
   {
