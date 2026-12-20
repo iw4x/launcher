@@ -27,12 +27,6 @@ namespace launcher
     }
   }
 
-  ostream&
-  operator<< (ostream& o, architecture a)
-  {
-    return o << to_string (a);
-  }
-
   string_view
   to_string (architecture a) noexcept
   {

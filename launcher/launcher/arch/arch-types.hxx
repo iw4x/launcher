@@ -4,7 +4,6 @@
 #pragma once
 
 #include <optional>
-#include <ostream>
 #include <string_view>
 
 namespace launcher
@@ -17,9 +16,6 @@ namespace launcher
     x86,
     x64
   };
-
-  std::ostream&
-  operator<< (std::ostream&, architecture);
 
   // All the architectures, in the order in which we present them.
   //
