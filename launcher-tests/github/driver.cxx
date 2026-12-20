@@ -6,7 +6,6 @@
 #include <cstdlib>      // exit()
 #include <iostream>
 #include <iterator>
-#include <optional>
 #include <exception>
 #include <string_view>
 
@@ -69,22 +68,11 @@ namespace
 //    Read an array of release objects from stdin and print the tag of each,
 //    one per line.
 //
-// find <name>
-//    Read a release object from stdin and print the name and download URL
-//    of its asset with the name. Fail if there is no such asset.
-//
-// match <regex>
-//    As find but look for the first asset whose whole name matches the
-//    regular expression.
-//
 // endpoint releases <owner> <repo>
 //    Print the API URL of the repository's release list.
 //
 // endpoint latest <owner> <repo>
 //    Print the API URL of the repository's latest release.
-//
-// endpoint tag <owner> <repo> <tag>
-//    Print the API URL of the repository's release with the tag.
 //
 // url <endpoint> [<key>=<value>...]
 //    Print the URL of a request to the endpoint with the query parameters.
@@ -107,18 +95,6 @@ main (int argc, char* argv[])
              github_api_traits::parse_releases (read_json ()))
         cout << r.tag_name << endl;
     }
-    else if ((c == "find" || c == "match") && as.size () == 2)
-    {
-      github_release r (github_api_traits::parse_release (read_json ()));
-
-      optional<github_asset> a (c == "find"
-                                ? r.find_asset (as[1])
-                                : r.find_asset_regex (as[1]));
-      if (!a)
-        fail ("no asset matching '" + as[1] + "'");
-
-      cout << a->name << ' ' << a->browser_download_url << endl;
-    }
     else if (c == "endpoint" && as.size () >= 4)
     {
       const string& o (as[2]);
@@ -128,8 +104,6 @@ main (int argc, char* argv[])
         cout << github_endpoint::repo_releases (o, n) << endl;
       else if (as[1] == "latest" && as.size () == 4)
         cout << github_endpoint::repo_release_latest (o, n) << endl;
-      else if (as[1] == "tag" && as.size () == 5)
-        cout << github_endpoint::repo_release_tag (o, n, as[4]) << endl;
       else
         fail ("invalid endpoint arguments");
     }

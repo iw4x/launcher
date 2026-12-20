@@ -26,19 +26,6 @@ namespace launcher
   {
   }
 
-  github_coordinator::
-  github_coordinator (asio::io_context& c, string t)
-    : ioc_ (c),
-      api_ (c, move (t))
-  {
-  }
-
-  void github_coordinator::
-  set_token (string t)
-  {
-    api_.set_token (move (t));
-  }
-
   void github_coordinator::
   set_proxy (string u)
   {
@@ -73,14 +60,6 @@ namespace launcher
       co_return co_await api_.get_latest_release (own, rep);
   }
 
-  asio::awaitable<github_coordinator::release_type> github_coordinator::
-  fetch_release_by_tag (string own,
-                        string rep,
-                        string t)
-  {
-    co_return co_await api_.get_release_by_tag (own, rep, t);
-  }
-
   asio::awaitable<manifest> github_coordinator::
   fetch_manifest (release_type r, manifest_format fmt)
   {
@@ -90,26 +69,6 @@ namespace launcher
     if (!a)
       throw runtime_error ("manifest asset '" + n + "' not found in " +
                            r.tag_name);
-
-    manifest m (
-      co_await download_and_parse_manifest (a->browser_download_url, fmt));
-
-    m.link_files ();
-    resolve_manifest_urls (m, r);
-
-    co_return m;
-  }
-
-  asio::awaitable<manifest> github_coordinator::
-  fetch_manifest_by_pattern (release_type r,
-                             string pat,
-                             manifest_format fmt)
-  {
-    optional<asset_type> a (find_asset_regex (r, pat));
-
-    if (!a)
-      throw runtime_error ("no manifest asset matching '" + pat +
-                           "' found in " + r.tag_name);
 
     manifest m (
       co_await download_and_parse_manifest (a->browser_download_url, fmt));
@@ -172,24 +131,6 @@ namespace launcher
     //
   }
 
-  asio::awaitable<github_coordinator::repository_type> github_coordinator::
-  fetch_repository (string own, string rep)
-  {
-    co_return co_await api_.get_repository (own, rep);
-  }
-
-  github_coordinator::api_type& github_coordinator::
-  api () noexcept
-  {
-    return api_;
-  }
-
-  const github_coordinator::api_type& github_coordinator::
-  api () const noexcept
-  {
-    return api_;
-  }
-
   asio::awaitable<manifest> github_coordinator::
   download_and_parse_manifest (string u, manifest_format fmt)
   {
@@ -201,26 +142,5 @@ namespace launcher
 
     manifest m (s, fmt);
     co_return m;
-  }
-
-  vector<github_asset>
-  find_assets_regex (const github_release& r, const string& pat)
-  {
-    regex re (pat);
-    vector<github_asset> rs;
-
-    for (const auto& a : r.assets)
-    {
-      if (regex_search (a.name, re))
-        rs.push_back (a);
-    }
-
-    return rs;
-  }
-
-  string
-  get_asset_download_url (const github_asset& a)
-  {
-    return a.browser_download_url;
   }
 }

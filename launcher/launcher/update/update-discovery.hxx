@@ -37,16 +37,11 @@ namespace launcher
     explicit
     update_discovery (asio::io_context& ioc);
 
-    update_discovery (asio::io_context& ioc, std::string token);
-
     update_discovery (const update_discovery&) = delete;
     update_discovery& operator= (const update_discovery&) = delete;
 
     // Configuration.
     //
-
-    void
-    set_token (std::string token);
 
     void
     set_progress_callback (progress_callback_type callback);
@@ -80,22 +75,6 @@ namespace launcher
     asio::awaitable<update_info>
     fetch_latest_release (std::string owner,
                           std::string repo);
-
-    // Return the release with the tag in owner/repo. Return empty info if
-    // there is none or it has no asset for the current platform.
-    //
-    asio::awaitable<update_info>
-    fetch_release_by_tag (std::string owner,
-                          std::string repo,
-                          std::string tag);
-
-    // Return the underlying GitHub API client.
-    //
-    api_type&
-    api () noexcept;
-
-    const api_type&
-    api () const noexcept;
 
   private:
     // Return the release as update_info. Return empty info if it has no

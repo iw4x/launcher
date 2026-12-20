@@ -61,9 +61,6 @@ namespace launcher
     bool
     success () const;
 
-    bool
-    empty () const;
-
     // Return true if the status is 403 or 429.
     //
     // Note that GitHub responds with 403 to exceeding the primary rate limit
@@ -87,19 +84,11 @@ namespace launcher
     using endpoint_type = github_endpoint;
 
     using user_type = github_user;
-    using repository_type = github_repository;
     using release_type = github_release;
     using asset_type = github_asset;
-    using commit_type = github_commit;
-    using issue_type = github_issue;
-    using branch_type = github_branch;
-    using tag_type = github_tag;
 
     static user_type
     parse_user (const json::value& jv);
-
-    static repository_type
-    parse_repository (const json::value& jv);
 
     static release_type
     parse_release (const json::value& jv);
@@ -107,41 +96,8 @@ namespace launcher
     static asset_type
     parse_asset (const json::value& jv);
 
-    static commit_type
-    parse_commit (const json::value& jv);
-
-    static issue_type
-    parse_issue (const json::value& jv);
-
-    static branch_type
-    parse_branch (const json::value& jv);
-
-    static tag_type
-    parse_tag (const json::value& jv);
-
     static std::vector<release_type>
     parse_releases (const json::value& jv);
-
-    static std::vector<commit_type>
-    parse_commits (const json::value& jv);
-
-    static std::vector<branch_type>
-    parse_branches (const json::value& jv);
-
-    static std::vector<tag_type>
-    parse_tags (const json::value& jv);
-
-    static std::vector<issue_type>
-    parse_issues (const json::value& jv);
-
-    static json::value
-    to_json (const user_type& u);
-
-    static json::value
-    to_json (const repository_type& r);
-
-    static json::value
-    to_json (const release_type& r);
 
     // Return the User-Agent header value, which GitHub requires.
     //
@@ -172,27 +128,15 @@ namespace launcher
     using endpoint_type = traits_type::endpoint_type;
 
     using user_type = traits_type::user_type;
-    using repository_type = traits_type::repository_type;
     using release_type = traits_type::release_type;
     using asset_type = traits_type::asset_type;
-    using commit_type = traits_type::commit_type;
-    using issue_type = traits_type::issue_type;
-    using branch_type = traits_type::branch_type;
-    using tag_type = traits_type::tag_type;
 
   public:
     explicit
     github_api (asio::io_context& ioc);
 
-    github_api (asio::io_context& ioc, std::string token);
-
     github_api (const github_api&) = delete;
     github_api& operator= (const github_api&) = delete;
-
-    // Set the token that we send with every request as a bearer token.
-    //
-    void
-    set_token (std::string token);
 
     void
     set_proxy (std::string proxy_url);
@@ -214,9 +158,6 @@ namespace launcher
     // Requests.
     //
   public:
-    asio::awaitable<repository_type>
-    get_repository (std::string owner, std::string repo);
-
     asio::awaitable<std::vector<release_type>>
     get_releases (std::string owner,
                   std::string repo,
@@ -228,60 +169,10 @@ namespace launcher
     get_latest_release (std::string owner,
                         std::string repo);
 
-    asio::awaitable<release_type>
-    get_release_by_tag (std::string owner,
-                        std::string repo,
-                        std::string tag);
-
-    asio::awaitable<release_type>
-    get_release_by_id (std::string owner,
-                       std::string repo,
-                       std::uint64_t id);
-
-    asio::awaitable<std::vector<commit_type>>
-    get_commits (std::string owner,
-                 std::string repo,
-                 std::optional<std::uint32_t> per_page = std::nullopt);
-
-    asio::awaitable<commit_type>
-    get_commit (std::string owner,
-                std::string repo,
-                std::string sha);
-
-    asio::awaitable<std::vector<branch_type>>
-    get_branches (std::string owner,
-                  std::string repo);
-
-    asio::awaitable<branch_type>
-    get_branch (std::string owner,
-                std::string repo,
-                std::string branch);
-
-    asio::awaitable<std::vector<tag_type>>
-    get_tags (std::string owner,
-              std::string repo);
-
-    asio::awaitable<std::vector<issue_type>>
-    get_issues (std::string owner,
-                std::string repo,
-                std::optional<std::string> state = std::nullopt);
-
-    asio::awaitable<issue_type>
-    get_issue (std::string owner,
-               std::string repo,
-               std::uint64_t number);
-
-    asio::awaitable<user_type>
-    get_user (std::string username);
-
-    asio::awaitable<user_type>
-    get_authenticated_user ();
-
   private:
     asio::io_context& ioc_;
     http_client_traits traits_;
     std::optional<http_client> client_;
-    std::optional<std::string> token_;
     std::optional<github_rate_limit> last_rate_limit_;
     progress_callback_type progress_callback_;
 

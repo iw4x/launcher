@@ -17,21 +17,7 @@ namespace launcher
   update_discovery (asio::io_context& c)
     : api_ (c)
   {
-    launcher::log::trace_l2 (categories::update{}, "initialized update_discovery (no token)");
-  }
-
-  update_discovery::
-  update_discovery (asio::io_context& c, string t)
-    : api_ (c, move (t))
-  {
-    launcher::log::trace_l2 (categories::update{}, "initialized update_discovery (with token)");
-  }
-
-  void update_discovery::
-  set_token (string t)
-  {
-    launcher::log::trace_l3 (categories::update{}, "updating github api token");
-    api_.set_token (move (t));
+    launcher::log::trace_l2 (categories::update{}, "initialized update_discovery");
   }
 
   void update_discovery::
@@ -140,37 +126,6 @@ namespace launcher
     }
 
     co_return release_to_update_info (*b);
-  }
-
-  asio::awaitable<update_info> update_discovery::
-  fetch_release_by_tag (string o,
-                        string r,
-                        string t)
-  {
-    launcher::log::trace_l2 (categories::update{}, "fetching specific release by tag '{}' from {}/{}", t, o, r);
-
-    release_type rel (
-      co_await api_.get_release_by_tag (o, r, t));
-
-    if (rel.empty ())
-    {
-      launcher::log::warning (categories::update{}, "release with tag '{}' not found", t);
-      co_return update_info ();
-    }
-
-    co_return release_to_update_info (rel);
-  }
-
-  update_discovery::api_type& update_discovery::
-  api () noexcept
-  {
-    return api_;
-  }
-
-  const update_discovery::api_type& update_discovery::
-  api () const noexcept
-  {
-    return api_;
   }
 
   update_info update_discovery::

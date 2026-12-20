@@ -71,12 +71,6 @@ namespace launcher
     void
     set_current_version (const std::string& version_str);
 
-    // Authenticate the GitHub requests with the token, which raises the rate
-    // limit.
-    //
-    void
-    set_token (std::string token);
-
     void
     set_include_prerelease (bool include);
 

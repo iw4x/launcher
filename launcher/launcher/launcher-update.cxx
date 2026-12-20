@@ -51,12 +51,6 @@ namespace launcher
   }
 
   void update_coordinator::
-  set_token (string t)
-  {
-    discovery_.set_token (move (t));
-  }
-
-  void update_coordinator::
   set_include_prerelease (bool i)
   {
     discovery_.set_include_prerelease (i);

@@ -26,23 +26,12 @@ namespace launcher
     using api_type = github_api;
     using release_type = github_release;
     using asset_type = github_asset;
-    using repository_type = github_repository;
 
     explicit
     github_coordinator (asio::io_context& ioc);
 
-    // Authenticate the requests with the token (see set_token()).
-    //
-    github_coordinator (asio::io_context& ioc, std::string token);
-
     github_coordinator (const github_coordinator&) = delete;
     github_coordinator& operator= (const github_coordinator&) = delete;
-
-    // Authenticate the requests with the token, which GitHub requires for
-    // private repositories and which raises the rate limit.
-    //
-    void
-    set_token (std::string token);
 
     // Send the requests through the proxy.
     //
@@ -66,11 +55,6 @@ namespace launcher
                           std::string repo,
                           bool include_prerelease = false);
 
-    asio::awaitable<release_type>
-    fetch_release_by_tag (std::string owner,
-                          std::string repo,
-                          std::string tag);
-
     // Download and parse the release's update.json asset, resolving the
     // URLs of its archives (see resolve_manifest_urls()). Throw
     // std::runtime_error if the release has no such asset and the manifest
@@ -79,14 +63,6 @@ namespace launcher
     asio::awaitable<manifest>
     fetch_manifest (release_type release,
                     manifest_format kind = manifest_format::update);
-
-    // As above but for the first asset whose name contains a match of the
-    // regular expression.
-    //
-    asio::awaitable<manifest>
-    fetch_manifest_by_pattern (release_type release,
-                               std::string pattern,
-                               manifest_format kind = manifest_format::update);
 
     // Return the asset with the specified name, if any.
     //
@@ -110,16 +86,6 @@ namespace launcher
     resolve_manifest_urls (manifest& m,
                            const release_type& release) const;
 
-    asio::awaitable<repository_type>
-    fetch_repository (std::string owner,
-                      std::string repo);
-
-    api_type&
-    api () noexcept;
-
-    const api_type&
-    api () const noexcept;
-
   private:
     asio::awaitable<manifest>
     download_and_parse_manifest (std::string url,
@@ -128,15 +94,4 @@ namespace launcher
     asio::io_context& ioc_;
     api_type api_;
   };
-
-  // Return the assets whose names contain a match of the regular expression.
-  //
-  std::vector<github_asset>
-  find_assets_regex (const github_release& release,
-                     const std::string& pattern);
-
-  // Return the asset's download URL.
-  //
-  std::string
-  get_asset_download_url (const github_asset& asset);
 }

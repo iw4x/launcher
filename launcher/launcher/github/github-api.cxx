@@ -53,12 +53,6 @@ namespace launcher
   }
 
   bool github_response::
-  empty () const
-  {
-    return body.empty ();
-  }
-
-  bool github_response::
   is_rate_limited () const
   {
     return status_code == 403 || status_code == 429;
@@ -105,52 +99,6 @@ namespace launcher
     }
 
     return u;
-  }
-
-  github_api_traits::repository_type github_api_traits::
-  parse_repository (const json::value& v)
-  {
-    repository_type r;
-
-    // Note that GitHub sends null for some fields, the description for
-    // example, so check for that as well.
-    //
-    if (v.is_object ())
-    {
-      const auto& o (v.as_object ());
-
-      if (o.contains ("id"))
-        r.id = json::value_to<uint64_t> (o.at ("id"));
-
-      if (o.contains ("node_id"))
-        r.node_id = json::value_to<string> (o.at ("node_id"));
-
-      if (o.contains ("name"))
-        r.name = json::value_to<string> (o.at ("name"));
-
-      if (o.contains ("full_name"))
-        r.full_name = json::value_to<string> (o.at ("full_name"));
-
-      if (o.contains ("owner"))
-        r.owner = parse_user (o.at ("owner"));
-
-      if (o.contains ("private"))
-        r.private_repo = json::value_to<bool> (o.at ("private"));
-
-      if (o.contains ("html_url"))
-        r.html_url = json::value_to<string> (o.at ("html_url"));
-
-      if (o.contains ("description") && !o.at ("description").is_null ())
-        r.description = json::value_to<string> (o.at ("description"));
-
-      if (o.contains ("fork"))
-        r.fork = json::value_to<bool> (o.at ("fork"));
-
-      if (o.contains ("default_branch"))
-        r.default_branch = json::value_to<string> (o.at ("default_branch"));
-    }
-
-    return r;
   }
 
   github_api_traits::asset_type github_api_traits::
@@ -253,151 +201,6 @@ namespace launcher
     return r;
   }
 
-  github_api_traits::commit_type github_api_traits::
-  parse_commit (const json::value& v)
-  {
-    commit_type c;
-
-    if (v.is_object ())
-    {
-      const auto& o (v.as_object ());
-
-      if (o.contains ("sha"))
-        c.sha = json::value_to<string> (o.at ("sha"));
-
-      if (o.contains ("node_id"))
-        c.node_id = json::value_to<string> (o.at ("node_id"));
-
-      if (o.contains ("html_url"))
-        c.html_url = json::value_to<string> (o.at ("html_url"));
-
-      // The top-level author is the GitHub account and commit.author is the
-      // git author. Use the git author name as the login, which the account
-      // below overrides if the author has one.
-      //
-      if (o.contains ("commit") && o.at ("commit").is_object ())
-      {
-        const auto& co (o.at ("commit").as_object ());
-
-        if (co.contains ("message"))
-          c.message = json::value_to<string> (co.at ("message"));
-
-        if (co.contains ("author") && co.at ("author").is_object ())
-        {
-          const auto& ao (co.at ("author").as_object ());
-          if (ao.contains ("name"))
-            c.author.login = json::value_to<string> (ao.at ("name"));
-        }
-      }
-
-      if (o.contains ("author") && !o.at ("author").is_null ())
-        c.author = parse_user (o.at ("author"));
-
-      if (o.contains ("committer") && !o.at ("committer").is_null ())
-        c.committer = parse_user (o.at ("committer"));
-    }
-
-    return c;
-  }
-
-  github_api_traits::issue_type github_api_traits::
-  parse_issue (const json::value& v)
-  {
-    issue_type i;
-
-    if (v.is_object ())
-    {
-      const auto& o (v.as_object ());
-
-      if (o.contains ("id"))
-        i.id = json::value_to<uint64_t> (o.at ("id"));
-
-      if (o.contains ("node_id"))
-        i.node_id = json::value_to<string> (o.at ("node_id"));
-
-      if (o.contains ("number"))
-        i.number = json::value_to<uint64_t> (o.at ("number"));
-
-      if (o.contains ("title"))
-        i.title = json::value_to<string> (o.at ("title"));
-
-      if (o.contains ("body") && !o.at ("body").is_null ())
-        i.body = json::value_to<string> (o.at ("body"));
-
-      if (o.contains ("user"))
-        i.user = parse_user (o.at ("user"));
-
-      if (o.contains ("state"))
-        i.state = json::value_to<string> (o.at ("state"));
-
-      if (o.contains ("locked"))
-        i.locked = json::value_to<bool> (o.at ("locked"));
-
-      if (o.contains ("html_url"))
-        i.html_url = json::value_to<string> (o.at ("html_url"));
-
-      // We only keep the label names.
-      //
-      if (o.contains ("labels") && o.at ("labels").is_array ())
-      {
-        for (const auto& l : o.at ("labels").as_array ())
-        {
-          if (l.is_object () && l.as_object ().contains ("name"))
-            i.labels.push_back (json::value_to<string> (l.as_object ().at ("name")));
-        }
-      }
-    }
-
-    return i;
-  }
-
-  github_api_traits::branch_type github_api_traits::
-  parse_branch (const json::value& v)
-  {
-    branch_type b;
-
-    if (v.is_object ())
-    {
-      const auto& o (v.as_object ());
-
-      if (o.contains ("name"))
-        b.name = json::value_to<string> (o.at ("name"));
-
-      if (o.contains ("commit"))
-        b.commit = parse_commit (o.at ("commit"));
-
-      if (o.contains ("protected"))
-        b.protected_branch = json::value_to<bool> (o.at ("protected"));
-    }
-
-    return b;
-  }
-
-  github_api_traits::tag_type github_api_traits::
-  parse_tag (const json::value& v)
-  {
-    tag_type t;
-
-    if (v.is_object ())
-    {
-      const auto& o (v.as_object ());
-
-      if (o.contains ("name"))
-        t.name = json::value_to<string> (o.at ("name"));
-
-      if (o.contains ("commit"))
-        t.commit = parse_commit (o.at ("commit"));
-
-      if (o.contains ("zipball_url"))
-        t.zipball_url = json::value_to<string> (o.at ("zipball_url"));
-
-      if (o.contains ("tarball_url"))
-        t.tarball_url = json::value_to<string> (o.at ("tarball_url"));
-    }
-
-    return t;
-  }
-
   vector<github_api_traits::release_type> github_api_traits::
   parse_releases (const json::value& v)
   {
@@ -412,145 +215,11 @@ namespace launcher
     return rs;
   }
 
-  vector<github_api_traits::commit_type> github_api_traits::
-  parse_commits (const json::value& v)
-  {
-    vector<commit_type> cs;
-
-    if (v.is_array ())
-    {
-      for (const auto& c : v.as_array ())
-        cs.push_back (parse_commit (c));
-    }
-
-    return cs;
-  }
-
-  vector<github_api_traits::branch_type> github_api_traits::
-  parse_branches (const json::value& v)
-  {
-    vector<branch_type> bs;
-
-    if (v.is_array ())
-    {
-      for (const auto& b : v.as_array ())
-        bs.push_back (parse_branch (b));
-    }
-
-    return bs;
-  }
-
-  vector<github_api_traits::tag_type> github_api_traits::
-  parse_tags (const json::value& v)
-  {
-    vector<tag_type> ts;
-
-    if (v.is_array ())
-    {
-      for (const auto& t : v.as_array ())
-        ts.push_back (parse_tag (t));
-    }
-
-    return ts;
-  }
-
-  vector<github_api_traits::issue_type> github_api_traits::
-  parse_issues (const json::value& v)
-  {
-    vector<issue_type> is;
-
-    if (v.is_array ())
-    {
-      for (const auto& i : v.as_array ())
-        is.push_back (parse_issue (i));
-    }
-
-    return is;
-  }
-
-  json::value github_api_traits::
-  to_json (const user_type& u)
-  {
-    json::object o;
-    o["login"] = u.login;
-    o["id"] = u.id;
-
-    if (!u.node_id.empty ())
-      o["node_id"] = u.node_id;
-
-    if (!u.avatar_url.empty ())
-      o["avatar_url"] = u.avatar_url;
-
-    if (!u.html_url.empty ())
-      o["html_url"] = u.html_url;
-
-    if (!u.type.empty ())
-      o["type"] = u.type;
-
-    return o;
-  }
-
-  json::value github_api_traits::
-  to_json (const repository_type& r)
-  {
-    json::object o;
-    o["id"] = r.id;
-    o["name"] = r.name;
-    o["full_name"] = r.full_name;
-    o["private"] = r.private_repo;
-
-    if (!r.html_url.empty ())
-      o["html_url"] = r.html_url;
-
-    if (!r.description.empty ())
-      o["description"] = r.description;
-
-    o["fork"] = r.fork;
-
-    if (!r.default_branch.empty ())
-      o["default_branch"] = r.default_branch;
-
-    return o;
-  }
-
-  json::value github_api_traits::
-  to_json (const release_type& r)
-  {
-    json::object o;
-    o["id"] = r.id;
-    o["tag_name"] = r.tag_name;
-
-    if (!r.name.empty ())
-      o["name"] = r.name;
-
-    if (!r.body.empty ())
-      o["body"] = r.body;
-
-    o["draft"] = r.draft;
-    o["prerelease"] = r.prerelease;
-
-    return o;
-  }
-
   github_api::
   github_api (asio::io_context& c)
     : ioc_ (c)
   {
     traits_.user_agent = traits_type::user_agent ();
-  }
-
-  github_api::
-  github_api (asio::io_context& c, string tok)
-    : ioc_ (c),
-      token_ (move (tok))
-  {
-    traits_.user_agent = traits_type::user_agent ();
-  }
-
-  void github_api::
-  set_token (string tok)
-  {
-    token_ = move (tok);
   }
 
   void github_api::
@@ -589,9 +258,6 @@ namespace launcher
 
     if (!req.has_header ("X-GitHub-Api-Version"))
       req.set_header ("X-GitHub-Api-Version", traits_type::api_version ());
-
-    if (token_ && !req.has_header ("Authorization"))
-      req.set_bearer_token (*token_);
   }
 
   static http_method
@@ -676,16 +342,7 @@ namespace launcher
 
     http_request hr (to_http_method (req.method), full_url);
 
-    for (const auto& [k, v] : req.headers)
-      hr.set_header (k, v);
-
     add_default_headers (hr);
-
-    if (req.token)
-      hr.set_bearer_token (*req.token);
-
-    if (req.body)
-      hr.set_body (*req.body);
 
     hr.normalize ();
 
@@ -768,22 +425,6 @@ namespace launcher
     co_return res;
   }
 
-  asio::awaitable<github_api::repository_type>
-  github_api::
-  get_repository (string own, string rep)
-  {
-    request_type req (request_type::method_type::get,
-                      endpoint_type::repo (own, rep));
-
-    response_type res (co_await execute (move (req)));
-
-    if (!res.success ())
-      throw runtime_error (res.error_message.value_or ("Unable to get repository"));
-
-    json::value v (json::parse (res.body));
-    co_return traits_type::parse_repository (v);
-  }
-
   asio::awaitable<vector<github_api::release_type>>
   github_api::
   get_releases (string own,
@@ -820,194 +461,6 @@ namespace launcher
 
     json::value v (json::parse (res.body));
     co_return traits_type::parse_release (v);
-  }
-
-  asio::awaitable<github_api::release_type>
-  github_api::get_release_by_tag (string own,
-                                  string rep,
-                                  string tag)
-  {
-    request_type req (request_type::method_type::get,
-                      endpoint_type::repo_release_tag (own, rep, tag));
-
-    response_type res (co_await execute (move (req)));
-
-    if (!res.success ())
-      throw runtime_error (
-        res.error_message.value_or ("Unable to get release by tag"));
-
-    json::value v (json::parse (res.body));
-    co_return traits_type::parse_release (v);
-  }
-
-  asio::awaitable<github_api::release_type>
-  github_api::get_release_by_id (string own,
-                                 string rep,
-                                 uint64_t id)
-  {
-    request_type req (request_type::method_type::get,
-                      endpoint_type::repo_release_id (own, rep, id));
-
-    response_type res (co_await execute (move (req)));
-
-    if (!res.success ())
-      throw runtime_error (
-        res.error_message.value_or ("Unable to get release by ID"));
-
-    json::value v (json::parse (res.body));
-    co_return traits_type::parse_release (v);
-  }
-
-  asio::awaitable<vector<github_api::commit_type>>
-  github_api::get_commits (string own,
-                           string rep,
-                           optional<uint32_t> pp)
-  {
-    request_type req (request_type::method_type::get,
-                      endpoint_type::repo_commits (own, rep));
-
-    if (pp)
-      req.with_per_page (*pp);
-
-    response_type res (co_await execute (move (req)));
-
-    if (!res.success ())
-      throw runtime_error (
-        res.error_message.value_or ("Unable to get commits"));
-
-    json::value v (json::parse (res.body));
-    co_return traits_type::parse_commits (v);
-  }
-
-  asio::awaitable<github_api::commit_type>
-  github_api::get_commit (string own,
-                          string rep,
-                          string sha)
-  {
-    request_type req (request_type::method_type::get,
-                      endpoint_type::repo_commit (own, rep, sha));
-
-    response_type res (co_await execute (move (req)));
-
-    if (!res.success ())
-      throw runtime_error (res.error_message.value_or ("Unable to get commit"));
-
-    json::value v (json::parse (res.body));
-    co_return traits_type::parse_commit (v);
-  }
-
-  asio::awaitable<vector<github_api::branch_type>>
-  github_api::get_branches (string own, string rep)
-  {
-    request_type req (request_type::method_type::get,
-                      endpoint_type::repo_branches (own, rep));
-
-    response_type res (co_await execute (move (req)));
-
-    if (!res.success ())
-      throw runtime_error (
-        res.error_message.value_or ("Unable to get branches"));
-
-    json::value v (json::parse (res.body));
-    co_return traits_type::parse_branches (v);
-  }
-
-  asio::awaitable<github_api::branch_type>
-  github_api::get_branch (string own,
-                          string rep,
-                          string br)
-  {
-    request_type req (request_type::method_type::get,
-                      endpoint_type::repo_branch (own, rep, br));
-
-    response_type res (co_await execute (move (req)));
-
-    if (!res.success ())
-      throw runtime_error (res.error_message.value_or ("Unable to get branch"));
-
-    json::value v (json::parse (res.body));
-    co_return traits_type::parse_branch (v);
-  }
-
-  asio::awaitable<vector<github_api::tag_type>>
-  github_api::get_tags (string own, string rep)
-  {
-    request_type req (request_type::method_type::get,
-                      endpoint_type::repo_tags (own, rep));
-
-    response_type res (co_await execute (move (req)));
-
-    if (!res.success ())
-      throw runtime_error (res.error_message.value_or ("Unable to get tags"));
-
-    json::value v (json::parse (res.body));
-    co_return traits_type::parse_tags (v);
-  }
-
-  asio::awaitable<vector<github_api::issue_type>>
-  github_api::get_issues (string own,
-                          string rep,
-                          optional<string> st)
-  {
-    request_type req (request_type::method_type::get,
-                      endpoint_type::repo_issues (own, rep));
-
-    if (st)
-      req.with_state (*st);
-
-    response_type res (co_await execute (move (req)));
-
-    if (!res.success ())
-      throw runtime_error (res.error_message.value_or ("Unable to get issues"));
-
-    json::value v (json::parse (res.body));
-    co_return traits_type::parse_issues (v);
-  }
-
-  asio::awaitable<github_api::issue_type>
-  github_api::get_issue (string own, string rep, uint64_t num)
-  {
-    request_type req (request_type::method_type::get,
-                      endpoint_type::repo_issue (own, rep, num));
-
-    response_type res (co_await execute (move (req)));
-
-    if (!res.success ())
-      throw runtime_error (res.error_message.value_or ("Unable to get issue"));
-
-    json::value v (json::parse (res.body));
-    co_return traits_type::parse_issue (v);
-  }
-
-  asio::awaitable<github_api::user_type>
-  github_api::get_user (string usr)
-  {
-    request_type req (request_type::method_type::get,
-                      endpoint_type::user (usr));
-
-    response_type res (co_await execute (move (req)));
-
-    if (!res.success ())
-      throw runtime_error (res.error_message.value_or ("Unable to get user"));
-
-    json::value v (json::parse (res.body));
-    co_return traits_type::parse_user (v);
-  }
-
-  asio::awaitable<github_api::user_type>
-  github_api::get_authenticated_user ()
-  {
-    request_type req (request_type::method_type::get,
-                      endpoint_type::user_authenticated ());
-
-    response_type res (co_await execute (move (req)));
-
-    if (!res.success ())
-      throw runtime_error (
-        res.error_message.value_or ("Unable to get authenticated user"));
-
-    json::value v (json::parse (res.body));
-    co_return traits_type::parse_user (v);
   }
 
   optional<github_rate_limit> github_api::
