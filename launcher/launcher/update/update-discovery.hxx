@@ -52,9 +52,6 @@ namespace launcher
     void
     set_include_prerelease (bool include);
 
-    bool
-    include_prerelease () const noexcept;
-
     // Discovery.
     //
 
@@ -67,8 +64,9 @@ namespace launcher
                       launcher_version current_version);
 
     // Return the latest release in owner/repo, skipping drafts and, unless
-    // include_prerelease() is true, pre-releases. Return empty info if there
-    // is none or it has no asset for the current platform.
+    // they are included (see set_include_prerelease()), pre-releases. Return
+    // empty info if there is none or it has no asset for the current
+    // platform.
     //
     // Note that we only look at the 20 most recent releases.
     //

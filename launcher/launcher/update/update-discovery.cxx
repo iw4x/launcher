@@ -34,12 +34,6 @@ namespace launcher
     include_prerelease_ = v;
   }
 
-  bool update_discovery::
-  include_prerelease () const noexcept
-  {
-    return include_prerelease_;
-  }
-
   asio::awaitable<update_info> update_discovery::
   check_for_update (string o,
                     string r,

@@ -38,11 +38,13 @@ namespace
   string
   kind (const launcher_version& v)
   {
-    string r (v.is_alpha () ? "alpha " + std::to_string (*v.alpha ()) :
-              v.is_beta ()  ? "beta "  + std::to_string (*v.beta ())  :
-                              "release");
+    string r (v.pre_release == 0
+              ? "release"
+              : v.is_beta ()
+                ? "beta " + std::to_string (v.pre_release - 500)
+                : "alpha " + std::to_string (v.pre_release));
 
-    if (v.snapshot ())
+    if (v.snapshot_sn != 0)
       r += " snapshot";
 
     return r;

@@ -298,7 +298,6 @@ namespace launcher
 
     auto uc (make_update_coordinator (io));
     uc->set_include_prerelease (p);
-    uc->set_auto_restart (o);
 
     bind_rate_limit_ui (io, *uc, pc);
 

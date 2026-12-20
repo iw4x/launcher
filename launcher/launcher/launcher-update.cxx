@@ -4,7 +4,6 @@
 #include <launcher/launcher-update.hxx>
 
 #include <atomic>
-#include <iostream>
 #include <sstream>
 #include <stdexcept>
 
@@ -19,18 +18,6 @@ namespace launcher
     : discovery_ (c),
       installer_ (c)
   {
-    installer_.set_progress_callback (
-      [this] (update_state s, double p, const string& m)
-    {
-      report_progress (s, p, m);
-    });
-  }
-
-  void update_coordinator::
-  set_repository (string o, string r)
-  {
-    owner_ = move (o);
-    repo_ = move (r);
   }
 
   void update_coordinator::
@@ -40,44 +27,9 @@ namespace launcher
   }
 
   void update_coordinator::
-  set_current_version (const string& s)
-  {
-    auto v (parse_launcher_version (s));
-
-    if (!v)
-      throw invalid_argument ("failed to parse version: " + s);
-
-    current_version_ = *v;
-  }
-
-  void update_coordinator::
   set_include_prerelease (bool i)
   {
     discovery_.set_include_prerelease (i);
-  }
-
-  void update_coordinator::
-  set_progress_callback (progress_callback_type c)
-  {
-    progress_callback_ = move (c);
-  }
-
-  void update_coordinator::
-  set_completion_callback (completion_callback_type c)
-  {
-    completion_callback_ = move (c);
-  }
-
-  void update_coordinator::
-  set_auto_restart (bool r)
-  {
-    auto_restart_ = r;
-  }
-
-  void update_coordinator::
-  set_headless (bool h)
-  {
-    headless_ = h;
   }
 
   void update_coordinator::
@@ -89,32 +41,18 @@ namespace launcher
   asio::awaitable<update_status> update_coordinator::
   check_for_updates ()
   {
-    state_ = update_state::checking;
-
     try
     {
       last_update_info_ = co_await discovery_.check_for_update (
         owner_, repo_, current_version_);
 
       if (last_update_info_.empty ())
-      {
-        state_ = update_state::idle;
-
-        if (headless_)
-          cout << "launcher is up to date (" << current_version_ << ")." << endl;
-
-        report_completion (update_status::up_to_date);
         co_return update_status::up_to_date;
-      }
 
-      state_ = update_state::idle;
-      report_completion (update_status::update_available);
       co_return update_status::update_available;
     }
-    catch (const exception& e)
+    catch (const exception&)
     {
-      state_ = update_state::failed;
-      report_completion (update_status::check_failed, e.what ());
       co_return update_status::check_failed;
     }
   }
@@ -140,20 +78,15 @@ namespace launcher
       e->metrics ().total_bytes.store (i.asset_size, memory_order_relaxed);
 
       installer_.set_progress_callback (
-        [this, e] (update_state s, double p, const string& m)
+        [this, e] (double p)
       {
-        if (s == update_state::downloading && e)
-        {
-          uint64_t c (static_cast<uint64_t> (
-            p * e->metrics ().total_bytes.load (memory_order_relaxed)));
+        uint64_t c (static_cast<uint64_t> (
+          p * e->metrics ().total_bytes.load (memory_order_relaxed)));
 
-          progress_coord_->update_progress (
-            e,
-            c,
-            e->metrics ().total_bytes.load (memory_order_relaxed));
-        }
-
-        report_progress (s, p, m);
+        progress_coord_->update_progress (
+          e,
+          c,
+          e->metrics ().total_bytes.load (memory_order_relaxed));
       });
     }
 
@@ -163,12 +96,7 @@ namespace launcher
       progress_coord_->remove_entry (e);
 
     if (r.success)
-    {
-      state_ = update_state::completed;
       last_installed_path_ = r.installed_path;
-    }
-    else
-      state_ = update_state::failed;
 
     co_return r;
   }
@@ -185,16 +113,7 @@ namespace launcher
     else
       t = installer_type::current_executable_path ();
 
-    state_ = update_state::restarting;
-    report_progress (update_state::restarting, 0.0, "Restarting...");
-
     return installer_.schedule_restart (t, args);
-  }
-
-  update_state update_coordinator::
-  state () const noexcept
-  {
-    return state_;
   }
 
   const update_coordinator::info_type& update_coordinator::
@@ -203,55 +122,10 @@ namespace launcher
     return last_update_info_;
   }
 
-  const update_coordinator::version_type& update_coordinator::
-  current_version () const noexcept
-  {
-    return current_version_;
-  }
-
-  bool update_coordinator::
-  update_available () const noexcept
-  {
-    return !last_update_info_.empty () &&
-           last_update_info_.version > current_version_;
-  }
-
   update_coordinator::discovery_type& update_coordinator::
   discovery () noexcept
   {
     return discovery_;
-  }
-
-  const update_coordinator::discovery_type& update_coordinator::
-  discovery () const noexcept
-  {
-    return discovery_;
-  }
-
-  update_coordinator::installer_type& update_coordinator::
-  installer () noexcept
-  {
-    return installer_;
-  }
-
-  const update_coordinator::installer_type& update_coordinator::
-  installer () const noexcept
-  {
-    return installer_;
-  }
-
-  void update_coordinator::
-  report_progress (update_state s, double p, const string& m)
-  {
-    if (progress_callback_)
-      progress_callback_ (s, p, m);
-  }
-
-  void update_coordinator::
-  report_completion (update_status s, const string& e)
-  {
-    if (completion_callback_)
-      completion_callback_ (s, last_update_info_, e);
   }
 
   unique_ptr<update_coordinator>
@@ -281,36 +155,5 @@ namespace launcher
 
     uc->set_current_version (v);
     return uc;
-  }
-
-  string
-  format_update_status (update_status s, const update_info& i)
-  {
-    ostringstream os;
-
-    switch (s)
-    {
-    case update_status::up_to_date:
-      {
-        os << "launcher is up to date";
-        if (!i.empty ())
-          os << " (" << i.version << ")";
-        break;
-      }
-    case update_status::update_available:
-      {
-        os << "update available: " << i.version;
-        if (i.prerelease)
-          os << " (pre-release)";
-        break;
-      }
-    case update_status::check_failed:
-      {
-        os << "failed to check for updates";
-        break;
-      }
-    }
-
-    return os.str ();
   }
 }

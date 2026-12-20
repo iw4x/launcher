@@ -46,10 +46,9 @@ namespace launcher
   class update_installer
   {
   public:
-    using progress_callback_type =
-      std::function<void (update_state state,
-                          double progress,
-                          const std::string& message)>;
+    // Called as the download progresses, with the ratio from 0 to 1.
+    //
+    using progress_callback_type = std::function<void (double progress)>;
 
     explicit
     update_installer (asio::io_context& ioc);
@@ -62,17 +61,6 @@ namespace launcher
 
     void
     set_progress_callback (progress_callback_type callback);
-
-    // Download and extract in dir. By default it is the system temporary
-    // directory or, if we cannot determine it, the current directory.
-    //
-    void
-    set_download_directory (fs::path dir);
-
-    // @@ Nothing reads this setting.
-    //
-    void
-    set_verify_size (bool verify);
 
     // Mechanics.
     //
@@ -153,14 +141,11 @@ namespace launcher
                       const fs::path& target);
 
     void
-    report_progress (update_state state,
-                     double progress,
-                     const std::string& message);
+    report_progress (double progress);
 
     http_client http_;
     progress_callback_type progress_callback_;
     fs::path download_dir_;
-    bool verify_size_ = true;
     std::vector<fs::path> temp_files_;
   };
 }

@@ -61,20 +61,6 @@ namespace launcher
     progress_callback_ = move (cb);
   }
 
-  void update_installer::
-  set_download_directory (fs::path d)
-  {
-    launcher::log::trace_l3 (categories::update{}, "overriding download directory: {}", d.string ());
-    download_dir_ = move (d);
-  }
-
-  void update_installer::
-  set_verify_size (bool v)
-  {
-    launcher::log::trace_l3 (categories::update{}, "set_verify_size: {}", v);
-    verify_size_ = v;
-  }
-
   asio::awaitable<update_result> update_installer::
   install (update_info ui)
   {
@@ -421,13 +407,13 @@ namespace launcher
     if (ec)
       launcher::log::warning (categories::update{}, "failed to create download directory {}: {}", download_dir_.string (), ec.message ());
 
-    // Translate the generic HTTP progress to our specific update state.
+    // Translate the generic HTTP progress to the ratio.
     //
     auto cb = [this, tot = ui.asset_size]
               (uint64_t cur, uint64_t /* hint */)
     {
       double p (tot > 0 ? static_cast<double> (cur) / tot : 0.0);
-      report_progress (update_state::downloading, p, "Downloading...");
+      report_progress (p);
     };
 
     co_await http_.download (ui.asset_url,
@@ -654,9 +640,9 @@ namespace launcher
   }
 
   void update_installer::
-  report_progress (update_state s, double p, const string& m)
+  report_progress (double p)
   {
     if (progress_callback_)
-      progress_callback_ (s, p, m);
+      progress_callback_ (p);
   }
 }

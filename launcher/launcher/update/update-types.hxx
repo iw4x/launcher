@@ -5,9 +5,7 @@
 
 #include <cstdint>
 #include <filesystem>
-#include <functional>
 #include <optional>
-#include <ostream>
 #include <string>
 
 namespace launcher
@@ -80,43 +78,9 @@ namespace launcher
     }
 
     bool
-    release () const noexcept
-    {
-      return pre_release == 0 && snapshot_sn == 0;
-    }
-
-    bool
-    is_alpha () const noexcept
-    {
-      return pre_release > 0 && pre_release < 500;
-    }
-
-    bool
     is_beta () const noexcept
     {
       return pre_release >= 500;
-    }
-
-    bool
-    snapshot () const noexcept
-    {
-      return snapshot_sn != 0;
-    }
-
-    std::optional<std::uint16_t>
-    alpha () const noexcept
-    {
-      if (is_alpha ())
-        return pre_release;
-      return std::nullopt;
-    }
-
-    std::optional<std::uint16_t>
-    beta () const noexcept
-    {
-      if (is_beta ())
-        return static_cast<std::uint16_t> (pre_release - 500);
-      return std::nullopt;
     }
 
     // Return a negative value if this version is less than v, 0 if they are
@@ -134,39 +98,9 @@ namespace launcher
   };
 
   inline bool
-  operator< (const launcher_version& x, const launcher_version& y)
-  {
-    return x.compare (y) < 0;
-  }
-
-  inline bool
   operator> (const launcher_version& x, const launcher_version& y)
   {
     return x.compare (y) > 0;
-  }
-
-  inline bool
-  operator== (const launcher_version& x, const launcher_version& y)
-  {
-    return x.compare (y) == 0;
-  }
-
-  inline bool
-  operator<= (const launcher_version& x, const launcher_version& y)
-  {
-    return x.compare (y) <= 0;
-  }
-
-  inline bool
-  operator>= (const launcher_version& x, const launcher_version& y)
-  {
-    return x.compare (y) >= 0;
-  }
-
-  inline std::ostream&
-  operator<< (std::ostream& os, const launcher_version& v)
-  {
-    return os << v.string ();
   }
 
   // Parse the version, which may have the v prefix of git tags (e.g.,
@@ -198,49 +132,6 @@ namespace launcher
     check_failed
   };
 
-  inline std::ostream&
-  operator<< (std::ostream& os, update_status s)
-  {
-    switch (s)
-    {
-      case update_status::up_to_date:       return os << "up_to_date";
-      case update_status::update_available: return os << "update_available";
-      case update_status::check_failed:     return os << "check_failed";
-    }
-    return os;
-  }
-
-  // Update step, for progress reporting.
-  //
-  enum class update_state
-  {
-    idle,
-    checking,
-    downloading,
-    verifying,
-    installing,
-    restarting,
-    completed,
-    failed
-  };
-
-  inline std::ostream&
-  operator<< (std::ostream& os, update_state s)
-  {
-    switch (s)
-    {
-      case update_state::idle:        return os << "idle";
-      case update_state::checking:    return os << "checking";
-      case update_state::downloading: return os << "downloading";
-      case update_state::verifying:   return os << "verifying";
-      case update_state::installing:  return os << "installing";
-      case update_state::restarting:  return os << "restarting";
-      case update_state::completed:   return os << "completed";
-      case update_state::failed:      return os << "failed";
-    }
-    return os;
-  }
-
   // Platform of a launcher release asset. It prints as the platform part of
   // the asset name.
   //
@@ -250,18 +141,6 @@ namespace launcher
     linux_x64,
     unknown
   };
-
-  inline std::ostream&
-  operator<< (std::ostream& os, platform_type p)
-  {
-    switch (p)
-    {
-      case platform_type::windows_x64: return os << "x86_64-windows";
-      case platform_type::linux_x64:   return os << "x86_64-linux-glibc";
-      case platform_type::unknown:     return os << "unknown";
-    }
-    return os;
-  }
 
   // Return the platform that we are built for.
   //
@@ -288,11 +167,4 @@ namespace launcher
       return version.empty ();
     }
   };
-
-  // Progress callback. The progress of the step goes from 0.0 to 1.0.
-  //
-  using update_progress_callback =
-    std::function<void (update_state state,
-                        double progress,
-                        const std::string& message)>;
 }
