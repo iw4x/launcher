@@ -38,16 +38,6 @@ namespace launcher
     return t;
   }
 
-  size_t
-  download_manager::failed_count () const
-  {
-    size_t c (0);
-    for (const auto& t : tasks_)
-      if (t->failed ())
-        ++c;
-    return c;
-  }
-
   boost::asio::awaitable<void>
   download_manager::download_all ()
   {

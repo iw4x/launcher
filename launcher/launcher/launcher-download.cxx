@@ -19,12 +19,6 @@ namespace launcher
     return manager_.add_task (move (r));
   }
 
-  size_t download_coordinator::
-  failed_count () const
-  {
-    return manager_.failed_count ();
-  }
-
   asio::awaitable<void> download_coordinator::
   execute_all ()
   {

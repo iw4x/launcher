@@ -49,61 +49,14 @@ namespace launcher
     }
   }
 
-  cache_database& reconciler::
-  database () noexcept
-  {
-    launcher::log::trace_l3 (categories::cache {},
-                             "accessing mutable database reference");
-    return db_;
-  }
-
-  const cache_database& reconciler::
-  database () const noexcept
-  {
-    launcher::log::trace_l3 (categories::cache {},
-                             "accessing const database reference");
-    return db_;
-  }
-
-  const fs::path& reconciler::
-  root () const noexcept
-  {
-    launcher::log::trace_l3 (categories::cache {},
-                             "accessing root path: {}",
-                             root_.string ());
-    return root_;
-  }
-
   reconciler::
   reconciler (cache_database& db, const fs::path& r)
     : db_ (db),
-      root_ (fs::weakly_canonical (r)),
-      strat_ (def_strat)
+      root_ (fs::weakly_canonical (r))
   {
     launcher::log::trace_l2 (categories::cache {},
                              "initialized reconciler with root: {}",
                              root_.string ());
-  }
-
-  void reconciler::
-  mode (strategy s)
-  {
-    strat_ = s;
-    launcher::log::trace_l2 (categories::cache {},
-                             "reconciler strategy changed to {}",
-                             static_cast<int> (s));
-  }
-
-  strategy reconciler::
-  mode () const noexcept
-  {
-    return strat_;
-  }
-
-  void reconciler::
-  progress (progress_cb cb)
-  {
-    cb_ = move (cb);
   }
 
   bool reconciler::
@@ -126,26 +79,6 @@ namespace launcher
   {
     auto v (db_.version (c));
     return v ? make_optional (v->tag ()) : nullopt;
-  }
-
-  file_state reconciler::
-  stat (const fs::path& p) const
-  {
-    string k (key (p));
-    auto f (db_.find (k));
-
-    // Without a record we know nothing about the file.
-    //
-    if (!f)
-    {
-      launcher::log::trace_l3 (
-        categories::cache {},
-        "stat missing db record for {}, returning unknown",
-        p.string ());
-      return file_state::unknown;
-    }
-
-    return stat (p, *f);
   }
 
   file_state reconciler::
@@ -218,12 +151,10 @@ namespace launcher
   namespace
   {
     // Hash the files of the tasks in parallel, setting the match flag of each
-    // task and, if the file matches, its current metadata. Call the callback,
-    // if any, as each task completes.
+    // task and, if the file matches, its current metadata.
     //
     void
-    run_hashes (vector<hash_task>& ts,
-                function<void (const string&, size_t, size_t)> cb)
+    run_hashes (vector<hash_task>& ts)
     {
       if (ts.empty ())
         return;
@@ -242,13 +173,11 @@ namespace launcher
         ts.size ());
 
       asio::thread_pool pl (n);
-      atomic<size_t> d (0);
-      size_t tot (ts.size ());
-      latch l (static_cast<ptrdiff_t> (tot));
+      latch l (static_cast<ptrdiff_t> (ts.size ()));
 
       for (auto& t : ts)
       {
-        asio::post (pl,[&t, &d, tot, &l, &cb] ()
+        asio::post (pl,[&t, &l] ()
         {
           try
           {
@@ -299,10 +228,6 @@ namespace launcher
             t.m = false;
             t.err = "unknown exception during hashing";
           }
-
-          size_t c (++d);
-          if (cb)
-            cb ("Verifying", c, tot);
 
           l.count_down ();
         });
@@ -496,7 +421,7 @@ namespace launcher
       for (const auto& f : fs)
         ts.push_back ({f.p, f.h, f.k, c, false, 0, 0, ""});
 
-      run_hashes (ts, cb_);
+      run_hashes (ts);
 
       // Store the records of the adopted files in a single transaction.
       //
@@ -606,13 +531,9 @@ namespace launcher
     vector<file_entry> to_hash;
     vector<size_t> to_download;
 
-    size_t i (0);
-
     for (size_t mi (0); mi < fs.size (); ++mi)
     {
       const auto& f (fs[mi]);
-
-      report ("Checking " + f.path, ++i, fs.size ());
 
       if (f.archive_name)
         continue;
@@ -684,7 +605,7 @@ namespace launcher
       for (const auto& e : to_hash)
         ts.push_back ({e.p, e.h, e.k, c, false, 0, 0, ""});
 
-      run_hashes (ts, cb_);
+      run_hashes (ts);
 
       // Adopt the matching files and download the rest.
       //
@@ -737,37 +658,6 @@ namespace launcher
     }
 
     return r;
-  }
-
-  reconcile_summary reconciler::
-  summarize (const vector<reconcile_item>& is) const
-  {
-    launcher::log::trace_l3 (categories::cache {},
-                             "generating summary for {} items",
-                             is.size ());
-    reconcile_summary s;
-
-    for (const auto& i : is)
-    {
-      switch (i.action)
-      {
-        case reconcile_action::download:
-          s.downloads_required++, s.bytes_to_download += i.expected_size;
-          break;
-
-        case reconcile_action::verify:
-          s.files_stale++;
-          break;
-        case reconcile_action::remove:
-          s.files_unknown++;
-          break;
-        case reconcile_action::none:
-          s.files_valid++;
-          break;
-      }
-    }
-
-    return s;
   }
 
   void reconciler::
@@ -956,13 +846,6 @@ namespace launcher
     return r;
   }
 
-  void reconciler::
-  report (const string& m, size_t cur, size_t tot)
-  {
-    if (cb_)
-      cb_ (m, cur, tot);
-  }
-
   bool reconciler::
   match (const fs::path& p, const cached_file& f) const
   {
@@ -984,20 +867,6 @@ namespace launcher
                                  "mtime mismatch for {}",
                                  p.string ());
         return false;
-      }
-
-      // Unless we only trust the modification time, compare the size as
-      // well.
-      //
-      if (strat_ == strategy::mixed || strat_ == strategy::hash)
-      {
-        if (fs::file_size (p) != f.size ())
-        {
-          launcher::log::trace_l3 (categories::cache {},
-                                   "size mismatch for {}",
-                                   p.string ());
-          return false;
-        }
       }
 
       launcher::log::trace_l3 (categories::cache {},

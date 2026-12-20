@@ -1414,10 +1414,6 @@ try
     if (!opt.proxy ().empty ())
       gh.set_proxy (opt.proxy ());
 
-    cc.set_github_coordinator (&gh);
-    cc.set_download_coordinator (&dc);
-    cc.set_progress_coordinator (&pc);
-
     // Show the wait if the GitHub requests hit the rate limit.
     //
     bind_rate_limit_ui (io, gh, pc);

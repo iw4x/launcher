@@ -41,7 +41,6 @@ iwd = main/iw4x/x86/iw_23.iwd
     download release.zip 100 $e
     download $iwd 4 $d
     download data.txt 4 $d
-    summary 3 108
     EOO
 
   : adopt
@@ -53,7 +52,7 @@ iwd = main/iw4x/x86/iw_23.iwd
     cat <:'iw4x' >=iw4x.exe
     cat <:'data' >=$iwd
 
-    $* plan $m rawfiles 1.0.0 >'summary 0 0' &cache/***
+    $* plan $m rawfiles 1.0.0 &cache/***
 
     $* files rawfiles >>"EOO"
       data.txt 1.0.0 4 $d
@@ -75,7 +74,6 @@ iwd = main/iw4x/x86/iw_23.iwd
       download release.zip 100 $e
       download $iwd 4 $d
       download data.txt 4 $d
-      summary 3 108
       EOO
 
     $* files rawfiles
@@ -91,7 +89,6 @@ iwd = main/iw4x/x86/iw_23.iwd
     $* plan $m rawfiles 1.0.0 >>"EOO"
       download release.zip 100 $e
       download $iwd 4 $d
-      summary 2 104
       EOO
   }
 
@@ -106,7 +103,6 @@ iwd = main/iw4x/x86/iw_23.iwd
     $* plan $m rawfiles 2.0.0 >>"EOO"
       download release.zip 100 $e
       download $iwd 4 $d
-      summary 2 104
       EOO
 
     $* files rawfiles >>"EOO"
@@ -116,24 +112,16 @@ iwd = main/iw4x/x86/iw_23.iwd
   }
 }}
 
-: stat
+: audit
 :
 {{
-  : unknown
-  :
-  {
-    cat <:'data' >=f
-
-    $* stat f >'unknown' &cache/***
-  }
-
   : valid
   :
   {
     cat <:'data' >=f
 
     $* track rawfiles 1.0.0 f &cache/***
-    $* stat f >'valid'
+    $* audit rawfiles >'f valid'
   }
 
   : missing
@@ -143,7 +131,7 @@ iwd = main/iw4x/x86/iw_23.iwd
 
     $* track rawfiles 1.0.0 f &cache/***
     rm f
-    $* stat f >'missing'
+    $* audit rawfiles >'f missing'
   }
 
   : stale
@@ -155,22 +143,7 @@ iwd = main/iw4x/x86/iw_23.iwd
 
     $* track rawfiles 1.0.0 f &cache/***
     cat <:'iw4x' >=f
-    $* stat f >'stale'
-  }
-
-  : size
-  : Test detecting a modified file by its size only in the mixed strategy
-  :
-  {
-    cat <:'data' >=f
-    $* set-mtime f
-
-    $* track rawfiles 1.0.0 f &cache/***
-    cat <:'hello' >=f
-    $* set-mtime f
-
-    $* stat f       >'valid'
-    $* stat f mixed >'stale'
+    $* audit rawfiles >'f stale'
   }
 }}
 

@@ -21,16 +21,6 @@ namespace launcher
 {
   namespace fs = std::filesystem;
 
-  // What a file has to match in its record to be considered intact (see
-  // reconciler::stat()).
-  //
-  enum class strategy
-  {
-    mtime, // Modification time.
-    mixed, // Modification time and size.
-    hash   // @@ Same as mixed since match() doesn't hash the file yet.
-  };
-
   // Reconciler of an installation with a release manifest.
   //
   // It compares the installed files with their cache records and with the
@@ -40,14 +30,6 @@ namespace launcher
   class reconciler
   {
   public:
-    // Progress callback, called with the message, the number of items done,
-    // and their total.
-    //
-    using progress_cb =
-      std::function<void (const std::string& msg, size_t cur, size_t tot)>;
-
-    static constexpr strategy def_strat = strategy::mtime;
-
     // Whether clean() also erases the records that it returns.
     //
     static constexpr bool auto_prune = true;
@@ -59,23 +41,6 @@ namespace launcher
 
     reconciler (const reconciler&) = delete;
     reconciler& operator= (const reconciler&) = delete;
-
-  public:
-    // Configuration.
-    //
-
-    // Set and return the strategy.
-    //
-    void
-    mode (strategy s);
-
-    strategy
-    mode () const noexcept;
-
-    // Set the callback that reports the hashing progress (see plan()).
-    //
-    void
-    progress (progress_cb cb);
 
   public:
     // Versions.
@@ -98,12 +63,8 @@ namespace launcher
     // Inspection.
     //
 
-    // Return the state of the file relative to its record. The second
-    // version takes the record that the caller already has.
+    // Return the state of the file relative to its record.
     //
-    file_state
-    stat (const fs::path& p) const;
-
     file_state
     stat (const fs::path& p, const cached_file& entry) const;
 
@@ -123,7 +84,7 @@ namespace launcher
     // A file that has no up-to-date record but exists and matches the
     // manifest hash is adopted: we record it instead of downloading it
     // again. Note that this involves hashing such files, which we do in
-    // parallel, reporting the progress through the callback.
+    // parallel.
     //
     std::vector<reconcile_item>
     plan (const manifest& m, component_type c, const std::string& v);
@@ -147,11 +108,6 @@ namespace launcher
                 component_type c,
                 const std::string& v,
                 const cache_map& cm);
-
-    // Return the totals of the plan.
-    //
-    reconcile_summary
-    summarize (const std::vector<reconcile_item>& items) const;
 
   public:
     // Recording.
@@ -212,21 +168,8 @@ namespace launcher
     std::string
     key (const fs::path& p) const;
 
-  public:
-    cache_database&
-    database () noexcept;
-
-    const cache_database&
-    database () const noexcept;
-
-    const fs::path&
-    root () const noexcept;
-
   private:
-    void
-    report (const std::string& msg, size_t cur, size_t tot);
-
-    // Return true if the file matches its record according to the strategy.
+    // Return true if the file's modification time matches its record.
     // Return false if the file cannot be examined.
     //
     bool
@@ -234,7 +177,5 @@ namespace launcher
 
     cache_database& db_;
     fs::path root_;
-    strategy strat_;
-    progress_cb cb_;
   };
 }

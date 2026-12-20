@@ -92,24 +92,15 @@ namespace
 // their output to stdout. The commands are:
 //
 //    store <path> <mtime> <version> <component> [<size> [<hash>]]
-//    find <path>
 //    erase <path>
-//    erase-component <component>
-//    files [<component>|<version>]
-//    count [<component>]
+//    files <component>
 //    version <component> [<tag>]
-//    erase-version <component>
 //    setting <key> [<value>]
-//    erase-setting <key>
-//    clear
-//    check
 //    hash <file>
-//    verify <file> <hash>
 //
 // A file record prints in the form of the store arguments and the listings
 // are sorted by path. A lookup that finds nothing prints 'none'. The hash
-// command prints the Blake3 hash of a file and verify checks a file against
-// one.
+// command prints the Blake3 hash of a file.
 //
 int
 main ()
@@ -146,33 +137,10 @@ main ()
                                n > 5 ? stoull (as[5]) : 0,
                                n > 6 ? as[6] : string ()));
       }
-      else if (c == "find" && n == 2)
-      {
-        if (optional<cached_file> f = db.find (as[1]))
-          print_file (*f);
-        else
-          cout << "none" << endl;
-      }
       else if (c == "erase" && n == 2)
         db.erase (as[1]);
-      else if (c == "erase-component" && n == 2)
-        db.erase (to_component (as[1]));
-      else if (c == "files" && n == 1)
-        print_files (db.files ());
       else if (c == "files" && n == 2)
-      {
-        bool comp (ranges::find (components, as[1], [] (const auto& x)
-        {
-          return string (x.first);
-        }) != ranges::end (components));
-
-        print_files (comp ? db.files (to_component (as[1])) : db.files (as[1]));
-      }
-      else if (c == "count" && n <= 2)
-      {
-        size_t r (n == 1 ? db.count () : db.count (to_component (as[1])));
-        cout << r << endl;
-      }
+        print_files (db.files (to_component (as[1])));
       else if (c == "version" && n == 2)
       {
         optional<component_version> v (db.version (to_component (as[1])));
@@ -180,8 +148,6 @@ main ()
       }
       else if (c == "version" && n == 3)
         db.version (to_component (as[1]), as[2]);
-      else if (c == "erase-version" && n == 2)
-        db.erase_version (to_component (as[1]));
       else if (c == "setting" && n == 2)
       {
         optional<user_setting> s (db.setting (as[1]));
@@ -189,19 +155,11 @@ main ()
       }
       else if (c == "setting" && n == 3)
         db.setting (as[1], as[2]);
-      else if (c == "erase-setting" && n == 2)
-        db.erase_setting (as[1]);
-      else if (c == "clear" && n == 1)
-        db.clear ();
-      else if (c == "check" && n == 1)
-        cout << boolalpha << db.check () << endl;
       else if (c == "hash" && n == 2)
       {
         blake3_hash h (blake3_hash::of_file (as[1]));
         value (!h.empty () ? optional<string> (h.string ()) : nullopt);
       }
-      else if (c == "verify" && n == 3)
-        cout << boolalpha << blake3_hash (as[2]).verify_file (as[1]) << endl;
       else
         fail ("invalid command '" + l + "'");
     }

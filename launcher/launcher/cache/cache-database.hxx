@@ -63,37 +63,10 @@ namespace launcher
 
     ~cache_database ();
 
-    // Return true if the database is open.
-    //
-    bool
-    open () const noexcept;
-
-    // Return the path of the database file.
-    //
-    const fs::path&
-    path () const noexcept;
-
-    // Return the underlying ODB database, for queries that the functions
-    // below don't cover.
-    //
-    odb::sqlite::database&
-    db () noexcept;
-
-    const odb::sqlite::database&
-    db () const noexcept;
-
   public:
     // File records. A file is identified by its normalized absolute path
     // (see reconciler::key()).
     //
-
-    // Return the record of the file or nullopt if there is none.
-    //
-    std::optional<cached_file>
-    find (const std::string& p) const;
-
-    std::optional<cached_file>
-    find (const fs::path& p) const;
 
     // Store the record, replacing the existing record of the same file, if
     // any. The second version stores all the records in a single
@@ -105,8 +78,8 @@ namespace launcher
     void
     store (const std::vector<cached_file>& fs);
 
-    // Erase the record of the file, the records of the files, or the records
-    // of all the files of the component, respectively.
+    // Erase the record of the file or the records of the files,
+    // respectively.
     //
     void
     erase (const std::string& p);
@@ -114,29 +87,10 @@ namespace launcher
     void
     erase (const std::vector<std::string>& ps);
 
-    void
-    erase (component_type c);
-
-    // Return all the records, the records of the component, or the records
-    // of the version, respectively.
+    // Return the records of the component.
     //
-    std::vector<cached_file>
-    files () const;
-
     std::vector<cached_file>
     files (component_type c) const;
-
-    std::vector<cached_file>
-    files (const std::string& v) const;
-
-    // Return the number of all the records or of the records of the
-    // component, respectively.
-    //
-    std::size_t
-    count () const;
-
-    std::size_t
-    count (component_type c) const;
 
   public:
     // Component versions.
@@ -153,12 +107,6 @@ namespace launcher
     //
     void
     version (component_type c, const std::string& tag);
-
-    void
-    erase_version (component_type c);
-
-    std::vector<component_version>
-    versions () const;
 
   public:
     // Settings.
@@ -178,59 +126,6 @@ namespace launcher
     //
     void
     setting (const std::string& key, const std::string& value);
-
-    void
-    erase_setting (const std::string& key);
-
-  public:
-    // Transactions.
-    //
-
-    // Call the function in a transaction, committing the transaction if the
-    // function returns and rolling it back if it throws. The second version
-    // returns the result of the function.
-    //
-    template <typename F>
-    void
-    transact (F&& f)
-    {
-      launcher::log::trace_l3 (categories::cache{}, "executing generic transaction");
-      odb::transaction t (db_->begin ());
-      f ();
-      t.commit ();
-    }
-
-    template <typename F>
-    auto
-    transact_r (F&& f) -> decltype (f ())
-    {
-      launcher::log::trace_l3 (categories::cache{}, "executing generic transaction with return value");
-      odb::transaction t (db_->begin ());
-      auto r (f ());
-      t.commit ();
-      return r;
-    }
-
-  public:
-    // Maintenance.
-    //
-
-    // Shrink the database file to its content. Note that SQLite doesn't
-    // release the space of erased records on its own.
-    //
-    void
-    vacuum ();
-
-    // Return true if the SQLite integrity check passes.
-    //
-    bool
-    check () const;
-
-    // Erase all the file records and component versions. Note that the
-    // settings are kept.
-    //
-    void
-    clear ();
 
   private:
     void

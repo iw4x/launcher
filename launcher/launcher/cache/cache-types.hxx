@@ -7,9 +7,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <optional>
-#include <ostream>
 #include <string>
-#include <string_view>
 #include <vector>
 
 #include <odb/core.hxx>
@@ -27,12 +25,8 @@ namespace launcher
   {
     valid,   // Metadata matches the record.
     stale,   // Exists but its metadata differs from the record.
-    missing, // Has a record but no longer exists.
-    unknown  // Has no record.
+    missing  // Has a record but no longer exists.
   };
-
-  std::ostream&
-  operator<< (std::ostream& o, file_state s);
 
   // Installation component that a file belongs to. We track the version of
   // each component separately, which lets us verify or update one of them
@@ -49,9 +43,6 @@ namespace launcher
     assets_x64  // IW4x (mm) game data.
   };
 
-  std::ostream&
-  operator<< (std::ostream& o, component_type c);
-
   // Action that reconciliation plans for a file. Note that a file to verify
   // is hashed first and only downloaded if the hash doesn't match.
   //
@@ -62,9 +53,6 @@ namespace launcher
     verify,   // Hash and download if it doesn't match.
     remove    // Remove from the installation.
   };
-
-  std::ostream&
-  operator<< (std::ostream& o, reconcile_action a);
 
   // Cache record of an installed file. The path is the normalized absolute
   // path of the file (see reconciler::key()) and the modification time is
@@ -108,18 +96,6 @@ namespace launcher
 
     const std::string&
     hash () const noexcept { return hash_; }
-
-    void
-    set_mtime (std::int64_t t) { mtime_ = t; }
-
-    void
-    set_version (std::string v) { version_ = std::move (v); }
-
-    void
-    set_size (std::uint64_t s) { size_ = s; }
-
-    void
-    set_hash (std::string h) { hash_ = std::move (h); }
 
   private:
     friend class odb::access;
@@ -166,9 +142,6 @@ namespace launcher
     const std::string&
     tag () const noexcept { return tag_; }
 
-    std::int64_t
-    installed_at () const noexcept { return installed_at_; }
-
     void
     set_tag (std::string t) { tag_ = std::move (t); }
 
@@ -203,9 +176,6 @@ namespace launcher
     }
 
     const std::string&
-    key () const noexcept { return key_; }
-
-    const std::string&
     val () const noexcept { return val_; }
 
     void
@@ -236,10 +206,6 @@ namespace launcher
     explicit
     blake3_hash (std::string hex);
 
-    explicit
-    blake3_hash (std::string_view hex)
-      : blake3_hash (std::string (hex)) {}
-
     bool
     empty () const noexcept
     {
@@ -251,12 +217,6 @@ namespace launcher
     {
       return hex_;
     }
-
-    // Return true if the digest is not empty and matches the file. Return
-    // false if the file cannot be read.
-    //
-    bool
-    verify_file (const fs::path& p) const;
 
     // Return the digest of the file or an empty digest if the file cannot be
     // read.
@@ -270,18 +230,9 @@ namespace launcher
       return hex_ == o.hex_;
     }
 
-    bool
-    operator != (const blake3_hash& o) const noexcept
-    {
-      return hex_ != o.hex_;
-    }
-
   private:
     std::string hex_;
   };
-
-  std::ostream&
-  operator<< (std::ostream& o, const blake3_hash& h);
 
   // Planned action for a file together with what we know about its expected
   // content. Note that the default-constructed item belongs to the client
@@ -303,62 +254,6 @@ namespace launcher
         component (component_type::client)
     {
     }
-
-    reconcile_item (reconcile_action a,
-                    std::string p,
-                    std::string u,
-                    std::string h,
-                    std::uint64_t s,
-                    component_type c,
-                    std::string v)
-      : action (a),
-        path (std::move (p)),
-        url (std::move (u)),
-        expected_hash (std::move (h)),
-        expected_size (s),
-        component (c),
-        version (std::move (v))
-    {
-    }
-
-    bool
-    empty () const noexcept
-    {
-      return action == reconcile_action::none && path.empty ();
-    }
-  };
-
-  // Totals of a reconciliation plan, which we report to the user.
-  //
-  struct reconcile_summary
-  {
-    std::size_t files_valid;
-    std::size_t files_stale;
-    std::size_t files_missing;
-    std::size_t files_unknown;
-    std::size_t downloads_required;
-    std::uint64_t bytes_to_download;
-
-    reconcile_summary ()
-      : files_valid (0),
-        files_stale (0),
-        files_missing (0),
-        files_unknown (0),
-        downloads_required (0),
-        bytes_to_download (0)
-    {
-    }
-
-    // Return true if there is nothing to download and no file is stale or
-    // missing.
-    //
-    bool
-    up_to_date () const noexcept
-    {
-      return downloads_required == 0 &&
-             files_stale == 0 &&
-             files_missing == 0;
-    }
   };
 
   // Return the modification time of the file as a count of file clock
@@ -379,11 +274,4 @@ namespace launcher
   //
   std::string
   compute_blake3 (const fs::path& p);
-
-  // Return true if the digest of the file matches the expected one, ignoring
-  // whitespaces and case. Return false if the expected digest is empty or the
-  // file cannot be read.
-  //
-  bool
-  verify_blake3 (const fs::path& p, const std::string& h);
 }

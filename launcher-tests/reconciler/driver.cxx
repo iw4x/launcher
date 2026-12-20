@@ -5,7 +5,6 @@
 #include <string>
 #include <vector>
 #include <cstdlib>      // exit()
-#include <sstream>
 #include <utility>      // pair
 #include <iostream>
 #include <optional>
@@ -55,23 +54,31 @@ namespace
     return i->second;
   }
 
-  strategy
-  to_strategy (const string& s)
+  const char*
+  to_text (reconcile_action a)
   {
-    if (s == "mtime") return strategy::mtime;
-    if (s == "mixed") return strategy::mixed;
-    if (s == "hash")  return strategy::hash;
+    switch (a)
+    {
+    case reconcile_action::none:     return "none";
+    case reconcile_action::download: return "download";
+    case reconcile_action::verify:   return "verify";
+    case reconcile_action::remove:   return "remove";
+    }
 
-    fail ("invalid strategy '" + s + "'");
+    return "";
   }
 
-  template <typename T>
-  string
-  to_text (const T& v)
+  const char*
+  to_text (file_state s)
   {
-    ostringstream o;
-    o << v;
-    return o.str ();
+    switch (s)
+    {
+    case file_state::valid:   return "valid";
+    case file_state::stale:   return "stale";
+    case file_state::missing: return "missing";
+    }
+
+    return "";
   }
 }
 
@@ -81,12 +88,11 @@ namespace
 // working directory and print its result to stdout, with the paths relative
 // to the installation.
 //
-// plan <manifest> <component> <version> [<strategy>]
+// plan <manifest> <component> <version>
 //    Plan the update of the component to the version of the manifest file
-//    and print the items followed by the summary:
+//    and print the items:
 //
 //    download <path> <size> <hash>
-//    summary <downloads> <bytes>
 //
 // track <component> <version> <path>...
 //    Record the files as installed for the component version.
@@ -96,8 +102,11 @@ namespace
 //
 //    <path> <version> <size> <hash>
 //
-// stat <path> [<strategy>]
-//    Print the state of the file.
+// audit <component>
+//    Print the state of each recorded file of the component, sorted by
+//    path:
+//
+//    <path> <state>
 //
 // clean <manifest> <component>
 //    Forget the recorded files of the component that the manifest file no
@@ -112,8 +121,7 @@ namespace
 // set-mtime <path>
 //    Set the modification time of the file to 2000-01-01.
 //
-// The strategy names the reconciler strategy, mtime by default. An absent
-// hash prints as '-'.
+// An absent hash prints as '-'.
 //
 int
 main (int argc, char* argv[])
@@ -150,18 +158,15 @@ main (int argc, char* argv[])
     cache_database db (root);
     reconciler r (db, root);
 
-    auto rel = [&r] (const filesystem::path& p)
+    auto rel = [&root] (const filesystem::path& p)
     {
-      return p.lexically_relative (r.root ()).generic_string ();
+      return p.lexically_relative (root).generic_string ();
     };
 
     auto hash = [] (const string& h) {return h.empty () ? "-" : h;};
 
-    if (c == "plan" && (n == 4 || n == 5))
+    if (c == "plan" && n == 4)
     {
-      if (n == 5)
-        r.mode (to_strategy (as[4]));
-
       manifest m (manifest_coordinator::load (as[1]));
       vector<reconcile_item> is (r.plan (m, to_component (as[2]), as[3]));
 
@@ -170,17 +175,13 @@ main (int argc, char* argv[])
              << ' ' << rel (i.path)
              << ' ' << i.expected_size
              << ' ' << hash (i.expected_hash) << endl;
-
-      reconcile_summary s (r.summarize (is));
-      cout << "summary " << s.downloads_required
-           << ' ' << s.bytes_to_download << endl;
     }
     else if (c == "track" && n >= 4)
     {
       vector<filesystem::path> ps;
 
       for (size_t i (3); i != n; ++i)
-        ps.push_back (r.root () / as[i]);
+        ps.push_back (root / as[i]);
 
       if (ps.size () == 1)
         r.track (ps[0], to_component (as[1]), as[2]);
@@ -198,12 +199,15 @@ main (int argc, char* argv[])
              << ' ' << f.size ()
              << ' ' << hash (f.hash ()) << endl;
     }
-    else if (c == "stat" && (n == 2 || n == 3))
+    else if (c == "audit" && n == 2)
     {
-      if (n == 3)
-        r.mode (to_strategy (as[2]));
+      vector<pair<cached_file, file_state>> fs (
+        r.audit (to_component (as[1])));
 
-      cout << to_text (r.stat (r.root () / as[1])) << endl;
+      ranges::sort (fs, {}, [] (const auto& p) {return p.first.path ();});
+
+      for (const auto& [f, st]: fs)
+        cout << rel (f.path ()) << ' ' << to_text (st) << endl;
     }
     else if (c == "clean" && n == 3)
     {

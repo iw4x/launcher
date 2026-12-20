@@ -3,113 +3,17 @@
 
 #include <launcher/launcher-cache.hxx>
 
-#include <iostream>
 #include <algorithm>    // ranges::all_of()
-#include <unordered_map>
 
 using namespace std;
 
 namespace launcher
 {
-  ostream&
-  operator<< (ostream& os, cache_status s)
-  {
-    switch (s)
-    {
-      case cache_status::up_to_date:      return os << "up_to_date";
-      case cache_status::update_required: return os << "update_required";
-      case cache_status::update_applied:  return os << "update_applied";
-      case cache_status::check_failed:    return os << "check_failed";
-      case cache_status::update_failed:   return os << "update_failed";
-    }
-    return os;
-  }
-
-  cache_result::
-  cache_result ()
-    : status (cache_status::up_to_date)
-  {
-  }
-
-  cache_result::
-  cache_result (cache_status s)
-    : status (s)
-  {
-  }
-
-  cache_result::
-  cache_result (cache_status s, reconcile_summary sum)
-    : status (s),
-      summary (move (sum))
-  {
-  }
-
-  cache_result::
-  cache_result (cache_status s, string e)
-    : status (s),
-      error (move (e))
-  {
-  }
-
-  bool cache_result::
-  ok () const noexcept
-  {
-    return status == cache_status::up_to_date ||
-           status == cache_status::update_applied;
-  }
-
-  cache_result::
-  operator bool () const noexcept
-  {
-    return ok ();
-  }
-
   cache_coordinator::
   cache_coordinator (const fs::path& d)
-    : dir_ (d),
-      db_ (d),
-      rec_ (db_, d),
-      dl_ (nullptr),
-      prog_ (nullptr),
-      gh_ (nullptr)
+    : db_ (d),
+      rec_ (db_, d)
   {
-  }
-
-  void cache_coordinator::
-  set_download_coordinator (download_coordinator* d)
-  {
-    dl_ = d;
-  }
-
-  void cache_coordinator::
-  set_progress_coordinator (progress_coordinator* p)
-  {
-    prog_ = p;
-  }
-
-  void cache_coordinator::
-  set_github_coordinator (github_coordinator* g)
-  {
-    gh_ = g;
-  }
-
-  void cache_coordinator::
-  set_progress_callback (progress_callback cb)
-  {
-    cb_ = move (cb);
-    rec_.progress (cb_);
-  }
-
-  void cache_coordinator::
-  set_strategy (strategy s)
-  {
-    rec_.mode (s);
-  }
-
-  strategy cache_coordinator::
-  get_strategy () const noexcept
-  {
-    return rec_.mode ();
   }
 
   bool cache_coordinator::
@@ -122,12 +26,6 @@ namespace launcher
   version (component_type c) const
   {
     return rec_.version (c);
-  }
-
-  file_state cache_coordinator::
-  stat (const fs::path& p) const
-  {
-    return rec_.stat (p);
   }
 
   vector<pair<cached_file, file_state>> cache_coordinator::
@@ -156,129 +54,6 @@ namespace launcher
         const string& v)
   {
     return rec_.plan (m, c, v);
-  }
-
-  reconcile_summary cache_coordinator::
-  summarize (const vector<reconcile_item>& is) const
-  {
-    return rec_.summarize (is);
-  }
-
-  cache_result cache_coordinator::
-  check (const manifest& m,
-         component_type c,
-         const string& v)
-  {
-    auto is (plan (m, c, v));
-    auto s (rec_.summarize (is));
-
-    if (s.up_to_date ())
-      return cache_result (cache_status::up_to_date, s);
-
-    return cache_result (cache_status::update_required, s);
-  }
-
-  asio::awaitable<cache_result> cache_coordinator::
-  sync (manifest m,
-        component_type c,
-        string v)
-  {
-    auto is (plan (m, c, v));
-    auto s (rec_.summarize (is));
-
-    if (s.up_to_date ())
-      co_return cache_result (cache_status::up_to_date, s);
-
-    co_return co_await execute (is, c, v);
-  }
-
-  asio::awaitable<cache_result> cache_coordinator::
-  smart_sync (manifest m,
-              component_type c,
-              string t)
-  {
-    if (!outdated (c, t))
-    {
-      // The files may have changed since we recorded them, so check them
-      // against their records, which is cheaper than planning.
-      //
-      auto fs (audit (c));
-      bool v (true);
-
-      for (const auto& [f, s] : fs)
-      {
-        if (s != file_state::valid)
-        {
-          v = false;
-          break;
-        }
-      }
-
-      if (v)
-        co_return cache_result (cache_status::up_to_date);
-    }
-
-    co_return co_await sync (m, c, t);
-  }
-
-  asio::awaitable<cache_result> cache_coordinator::
-  sync_all (vector<tuple<manifest, component_type, string>> is)
-  {
-    reconcile_summary total;
-    vector<reconcile_item> ais; // All items.
-
-    // Plan every component first so that we can download in one batch.
-    //
-    for (const auto& [m, c, v] : is)
-    {
-      auto cis (plan (m, c, v));
-      auto s (rec_.summarize (cis));
-
-      total.files_valid += s.files_valid;
-      total.files_stale += s.files_stale;
-      total.files_missing += s.files_missing;
-      total.downloads_required += s.downloads_required;
-      total.bytes_to_download += s.bytes_to_download;
-
-      ais.insert (ais.end (),
-                  make_move_iterator (cis.begin ()),
-                  make_move_iterator (cis.end ()));
-    }
-
-    if (total.up_to_date ())
-      co_return cache_result (cache_status::up_to_date, total);
-
-    if (dl_ == nullptr)
-      co_return cache_result (cache_status::update_failed,
-                              "download coordinator not configured");
-
-    for (const auto& i : ais)
-    {
-      if (i.action != reconcile_action::download)
-        continue;
-
-      if (i.url.empty ())
-        continue;
-
-      download_request r;
-      r.urls.push_back (i.url);
-      r.target = fs::path (i.path);
-      r.name = fs::path (i.path).filename ().string ();
-      r.expected_size = i.expected_size;
-
-      dl_->queue_download (move (r));
-    }
-
-    co_await dl_->execute_all ();
-
-    if (dl_->failed_count () > 0)
-      co_return cache_result (cache_status::update_failed,
-                              "some downloads failed");
-
-    for (const auto& [m, c, v] : is)
-      rec_.stamp (c, v);
-
-    co_return cache_result (cache_status::update_applied, total);
   }
 
   void cache_coordinator::
@@ -316,145 +91,9 @@ namespace launcher
     return rec_.clean (m, c);
   }
 
-  void cache_coordinator::
-  clear ()
-  {
-    db_.clear ();
-  }
-
-  void cache_coordinator::
-  vacuum ()
-  {
-    db_.vacuum ();
-  }
-
-  bool cache_coordinator::
-  check_integrity () const
-  {
-    return db_.check ();
-  }
-
   cache_coordinator::database_type& cache_coordinator::
   database () noexcept
   {
     return db_;
-  }
-
-  const cache_coordinator::database_type& cache_coordinator::
-  database () const noexcept
-  {
-    return db_;
-  }
-
-  cache_coordinator::reconciler_type& cache_coordinator::
-  get_reconciler () noexcept
-  {
-    return rec_;
-  }
-
-  const cache_coordinator::reconciler_type& cache_coordinator::
-  get_reconciler () const noexcept
-  {
-    return rec_;
-  }
-
-  const fs::path& cache_coordinator::
-  install_directory () const noexcept
-  {
-    return dir_;
-  }
-
-  asio::awaitable<cache_result> cache_coordinator::
-  execute (vector<reconcile_item> is,
-           component_type c,
-           string v)
-  {
-    if (dl_ == nullptr)
-      co_return cache_result (cache_status::update_failed,
-                              "download coordinator not configured");
-
-    vector<const reconcile_item*> ds;
-
-    for (const auto& i : is)
-    {
-      if (i.action == reconcile_action::download && !i.url.empty ())
-        ds.push_back (&i);
-    }
-
-    // If nothing needs downloading, then the planning has already recorded
-    // the files that it adopted and only the version is left.
-    //
-    if (ds.empty ())
-    {
-      rec_.stamp (c, v);
-      co_return cache_result (cache_status::up_to_date);
-    }
-
-    // Map each task to its item, which has what we record once the download
-    // completes.
-    //
-    using task_ptr = shared_ptr<download_coordinator::task_type>;
-    unordered_map<task_ptr, const reconcile_item*> tm;
-
-    for (const auto* i : ds)
-    {
-      fs::path t (i->path);
-
-      if (t.has_parent_path ())
-      {
-        error_code ec;
-        fs::create_directories (t.parent_path (), ec);
-      }
-
-      download_request r;
-      r.urls.push_back (i->url);
-      r.target = t;
-      r.name = t.filename ().string ();
-      r.expected_size = i->expected_size;
-
-      auto task (dl_->queue_download (move (r)));
-      tm[task] = i;
-
-      if (prog_ != nullptr)
-      {
-        auto e (prog_->add_entry (task->request.name));
-        e->metrics ().total_bytes.store (i->expected_size,
-                                         memory_order_relaxed);
-
-        task->on_progress = [this, e] (const download_progress& p)
-        {
-          prog_->update_progress (e, p.downloaded_bytes, p.total_bytes);
-        };
-      }
-    }
-
-    co_await dl_->execute_all ();
-
-    size_t failed (0);
-
-    for (const auto& [t, i] : tm)
-    {
-      if (t->failed ())
-      {
-        ++failed;
-        continue;
-      }
-
-      track (fs::path (i->path),
-             i->component,
-             i->version,
-             i->expected_hash);
-    }
-
-    if (failed > 0)
-      co_return cache_result (cache_status::update_failed,
-                              std::to_string (failed) + " downloads failed");
-
-    rec_.stamp (c, v);
-
-    reconcile_summary s;
-    s.downloads_required = ds.size ();
-
-    co_return cache_result (cache_status::update_applied, s);
   }
 }

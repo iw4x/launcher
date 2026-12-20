@@ -18,51 +18,6 @@ using namespace std;
 
 namespace launcher
 {
-  ostream&
-  operator<< (ostream& o, file_state s)
-  {
-    switch (s)
-    {
-      case file_state::valid:   return o << "valid";
-      case file_state::stale:   return o << "stale";
-      case file_state::missing: return o << "missing";
-      case file_state::unknown: return o << "unknown";
-    }
-
-    return o;
-  }
-
-  ostream&
-  operator<< (ostream& o, component_type t)
-  {
-    switch (t)
-    {
-      case component_type::client:   return o << "client";
-      case component_type::rawfiles: return o << "rawfiles";
-      case component_type::dlc:      return o << "dlc";
-      case component_type::helper:   return o << "helper";
-      case component_type::launcher: return o << "launcher";
-      case component_type::client_x64: return o << "client-x64";
-      case component_type::assets_x64: return o << "assets-x64";
-    }
-
-    return o;
-  }
-
-  ostream&
-  operator<< (ostream& o, reconcile_action a)
-  {
-    switch (a)
-    {
-      case reconcile_action::none:     return o << "none";
-      case reconcile_action::download: return o << "download";
-      case reconcile_action::verify:   return o << "verify";
-      case reconcile_action::remove:   return o << "remove";
-    }
-
-    return o;
-  }
-
   std::int64_t
   get_file_mtime (const fs::path& p)
   {
@@ -120,40 +75,6 @@ namespace launcher
     return o.str ();
   }
 
-  bool
-  verify_blake3 (const fs::path& p, const string& h)
-  {
-    if (h.empty ())
-      return false;
-
-    string a (compute_blake3 (p));
-    if (a.empty ())
-      return false;
-
-    // Compare ignoring whitespaces and case.
-    //
-    string e (h);
-    e.erase (remove_if (e.begin (),
-                        e.end (),
-                        [] (unsigned char c)
-    {
-      return isspace (c);
-    }), e.end ());
-
-    if (a.size () != e.size ())
-      return false;
-
-    for (size_t i (0); i < a.size (); ++i)
-    {
-      if (tolower ((unsigned char) a[i]) != tolower ((unsigned char) e[i]))
-      {
-        return false;
-      }
-    }
-
-    return true;
-  }
-
   blake3_hash::
   blake3_hash (std::string hex)
   {
@@ -186,17 +107,6 @@ namespace launcher
     hex_ = move (hex);
   }
 
-  bool blake3_hash::
-  verify_file (const fs::path& p) const
-  {
-    if (hex_.empty ())
-      return false;
-
-    blake3_hash actual (of_file (p));
-
-    return !actual.empty () && *this == actual;
-  }
-
   blake3_hash blake3_hash::
   of_file (const fs::path& p)
   {
@@ -206,11 +116,5 @@ namespace launcher
       return blake3_hash ();
 
     return blake3_hash (move (h));
-  }
-
-  ostream&
-  operator<< (ostream& o, const blake3_hash& h)
-  {
-    return o << h.string ();
   }
 }

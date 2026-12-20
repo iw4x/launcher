@@ -37,9 +37,6 @@ namespace launcher
     std::shared_ptr<task_type>
     queue_download (request_type req);
 
-    std::size_t
-    failed_count () const;
-
     // Run the queued tasks, at most max_parallel at a time, and return once
     // they have all finished.
     //

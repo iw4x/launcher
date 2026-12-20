@@ -25,39 +25,6 @@ namespace launcher
   cache_database::
   ~cache_database () {}
 
-  bool cache_database::
-  open () const noexcept
-  {
-    launcher::log::trace_l3 (categories::cache {},
-                             "checking if cache database is open");
-    return db_ != nullptr;
-  }
-
-  const fs::path& cache_database::
-  path () const noexcept
-  {
-    launcher::log::trace_l3 (categories::cache {},
-                             "retrieving cache database path: {}",
-                             path_.string ());
-    return path_;
-  }
-
-  odb::sqlite::database& cache_database::
-  db () noexcept
-  {
-    launcher::log::trace_l3 (categories::cache {},
-                             "accessing mutable raw database handle");
-    return *db_;
-  }
-
-  const odb::sqlite::database& cache_database::
-  db () const noexcept
-  {
-    launcher::log::trace_l3 (categories::cache {},
-                             "accessing const raw database handle");
-    return *db_;
-  }
-
   void cache_database::
   init (const fs::path& d)
   {
@@ -207,38 +174,6 @@ namespace launcher
     sqlite3_exec (h, "PRAGMA temp_store=MEMORY", nullptr, nullptr, nullptr);
   }
 
-  optional<cached_file> cache_database::
-  find (const fs::path& p) const
-  {
-    launcher::log::trace_l3 (categories::cache {},
-                             "finding file in database by fs::path: {}",
-                             p.string ());
-    return find (p.string ());
-  }
-
-  optional<cached_file> cache_database::
-  find (const string& p) const
-  {
-    launcher::log::trace_l3 (categories::cache {},
-                             "querying database for path: {}",
-                             p);
-
-    odb::transaction t (db_->begin ());
-    shared_ptr<cached_file> f (db_->find<cached_file> (p));
-    t.commit ();
-
-    if (f)
-      launcher::log::trace_l3 (categories::cache {},
-                               "file found in database: {}",
-                               p);
-    else
-      launcher::log::trace_l3 (categories::cache {},
-                               "file not found in database: {}",
-                               p);
-
-    return f ? optional<cached_file> (*f) : nullopt;
-  }
-
   void cache_database::
   store (const cached_file& f)
   {
@@ -332,41 +267,6 @@ namespace launcher
     t.commit ();
   }
 
-  void cache_database::
-  erase (component_type c)
-  {
-    launcher::log::info (categories::cache {},
-                         "erasing all files for component {} from database",
-                         static_cast<int> (c));
-
-    using query = odb::query<cached_file>;
-
-    odb::transaction t (db_->begin ());
-    db_->erase_query<cached_file> (query::component == c);
-    t.commit ();
-  }
-
-  vector<cached_file> cache_database::
-  files () const
-  {
-    launcher::log::trace_l2 (categories::cache {}, "querying all cached files");
-
-    vector<cached_file> r;
-
-    odb::transaction t (db_->begin ());
-    odb::result<cached_file> rs (db_->query<cached_file> ());
-
-    for (auto& f : rs)
-      r.push_back (f);
-
-    t.commit ();
-
-    launcher::log::trace_l3 (categories::cache {},
-                             "query returned {} files",
-                             r.size ());
-    return r;
-  }
-
   vector<cached_file> cache_database::
   files (component_type c) const
   {
@@ -390,73 +290,6 @@ namespace launcher
                              "query returned {} files",
                              r.size ());
     return r;
-  }
-
-  vector<cached_file> cache_database::
-  files (const string& v) const
-  {
-    launcher::log::trace_l2 (categories::cache {},
-                             "querying all cached files for version {}",
-                             v);
-
-    using query = odb::query<cached_file>;
-    vector<cached_file> r;
-
-    odb::transaction t (db_->begin ());
-    odb::result<cached_file> rs (
-      db_->query<cached_file> (query::version == v));
-
-    for (auto& f : rs)
-      r.push_back (f);
-
-    t.commit ();
-
-    launcher::log::trace_l3 (categories::cache {},
-                             "query returned {} files",
-                             r.size ());
-    return r;
-  }
-
-  size_t cache_database::
-  count () const
-  {
-    odb::transaction t (db_->begin ());
-    odb::result<cached_file> rs (db_->query<cached_file> ());
-
-    size_t n (0);
-
-    for (auto i (rs.begin ()); i != rs.end (); ++i)
-      ++n;
-
-    t.commit ();
-
-    launcher::log::trace_l3 (categories::cache {},
-                             "counted {} total cached files",
-                             n);
-    return n;
-  }
-
-  size_t cache_database::
-  count (component_type c) const
-  {
-    using query = odb::query<cached_file>;
-
-    odb::transaction t (db_->begin ());
-    odb::result<cached_file> rs (
-      db_->query<cached_file> (query::component == c));
-
-    size_t n (0);
-
-    for (auto i (rs.begin ()); i != rs.end (); ++i)
-      ++n;
-
-    t.commit ();
-
-    launcher::log::trace_l3 (categories::cache {},
-                             "counted {} cached files for component {}",
-                             n,
-                             static_cast<int> (c));
-    return n;
   }
 
   optional<component_version> cache_database::
@@ -509,40 +342,6 @@ namespace launcher
     }
 
     t.commit ();
-  }
-
-  void cache_database::
-  erase_version (component_type c)
-  {
-    launcher::log::info (categories::cache {},
-                         "erasing version for component {}",
-                         static_cast<int> (c));
-
-    odb::transaction t (db_->begin ());
-    db_->erase<component_version> (c);
-    t.commit ();
-  }
-
-  vector<component_version> cache_database::
-  versions () const
-  {
-    launcher::log::trace_l2 (categories::cache {},
-                             "querying all component versions");
-
-    vector<component_version> r;
-
-    odb::transaction t (db_->begin ());
-    odb::result<component_version> rs (db_->query<component_version> ());
-
-    for (auto& v : rs)
-      r.push_back (v);
-
-    t.commit ();
-
-    launcher::log::trace_l3 (categories::cache {},
-                             "query returned {} component versions",
-                             r.size ());
-    return r;
   }
 
   optional<user_setting> cache_database::
@@ -610,89 +409,6 @@ namespace launcher
       user_setting s (k, v);
       db_->persist (s);
     }
-
-    t.commit ();
-  }
-
-  void cache_database::
-  erase_setting (const string& k)
-  {
-    launcher::log::info (categories::cache {}, "erasing user setting: {}", k);
-
-    odb::transaction t (db_->begin ());
-    db_->erase<user_setting> (k);
-    t.commit ();
-  }
-
-  void cache_database::
-  vacuum ()
-  {
-    launcher::log::info (categories::cache {}, "vacuuming cache database");
-
-    // Note that VACUUM cannot run inside a transaction.
-    //
-    db_->execute ("VACUUM");
-  }
-
-  bool cache_database::
-  check () const
-  {
-    launcher::log::trace_l1 (categories::cache {},
-                             "running PRAGMA integrity_check");
-
-    odb::transaction t (db_->begin ());
-    bool ok (true);
-
-    odb::sqlite::connection& c (
-      static_cast<odb::sqlite::connection&> (t.connection ()));
-
-    sqlite3_stmt* s (nullptr);
-    const char* q ("PRAGMA integrity_check");
-
-    if (sqlite3_prepare_v2 (c.handle (), q, -1, &s, nullptr) == SQLITE_OK)
-    {
-      if (sqlite3_step (s) == SQLITE_ROW)
-      {
-        const char* r (
-          reinterpret_cast<const char*> (sqlite3_column_text (s, 0)));
-
-        // Note that the check returns a row per problem and a single 'ok'
-        // row if there are none.
-        //
-        if (r == nullptr || string (r) != "ok")
-        {
-          launcher::log::error (categories::cache {},
-                                "integrity check failed, result: {}",
-                                r ? r : "null");
-          ok = false;
-        }
-        else
-          launcher::log::debug (categories::cache {}, "integrity check passed");
-      }
-
-      sqlite3_finalize (s);
-    }
-    else
-    {
-      launcher::log::error (categories::cache {},
-                            "sqlite3_prepare_v2 failed for integrity_check");
-      ok = false;
-    }
-
-    t.commit ();
-    return ok;
-  }
-
-  void cache_database::
-  clear ()
-  {
-    launcher::log::warning (categories::cache {},
-                            "clearing cache database (all files and versions)");
-
-    odb::transaction t (db_->begin ());
-
-    db_->erase_query<cached_file> ();
-    db_->erase_query<component_version> ();
 
     t.commit ();
   }

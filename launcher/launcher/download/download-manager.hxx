@@ -34,18 +34,12 @@ namespace launcher
     std::shared_ptr<launcher::download_task>
     add_task (download_request req);
 
-    // Progress.
-    //
-  public:
-    std::size_t
-    failed_count () const;
-
     // Download.
     //
   public:
     // Download all the tasks that are not yet finished, in the order that
     // they were added. Note that a failed download doesn't fail the batch:
-    // it is reflected in the task and in the counts.
+    // it is reflected in the task.
     //
     boost::asio::awaitable<void>
     download_all ();
