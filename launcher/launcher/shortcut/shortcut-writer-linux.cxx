@@ -143,18 +143,9 @@ namespace launcher
     }
   }
 
-  bool shortcut_writer::
-  supported (shortcut_scope s) noexcept
-  {
-    return s == shortcut_scope::menu;
-  }
-
   optional<fs::path> shortcut_writer::
-  directory (shortcut_scope s)
+  directory ()
   {
-    if (!supported (s))
-      return nullopt;
-
     if (optional<fs::path> d = data_home ())
       return *d / "applications";
 
@@ -162,18 +153,18 @@ namespace launcher
   }
 
   optional<fs::path> shortcut_writer::
-  location (const shortcut_spec& c, shortcut_scope s)
+  location (const shortcut_spec& c)
   {
-    if (optional<fs::path> d = directory (s))
+    if (optional<fs::path> d = directory ())
       return *d / (c.id + ".desktop");
 
     return nullopt;
   }
 
   bool shortcut_writer::
-  write (const shortcut_spec& c, shortcut_scope s)
+  write (const shortcut_spec& c)
   {
-    optional<fs::path> p (location (c, s));
+    optional<fs::path> p (location (c));
 
     if (!p)
       return false;

@@ -21,12 +21,6 @@ namespace launcher
 {
   namespace
   {
-    constexpr shortcut_scope scopes[] =
-    {
-      shortcut_scope::desktop,
-      shortcut_scope::menu
-    };
-
     // Directory, relative to the installation root, that the shortcuts take
     // their artwork from.
     //
@@ -55,9 +49,9 @@ namespace launcher
     // current one and must be left alone.
     //
     bool
-    retire (const shortcut_spec& s, shortcut_scope c)
+    retire (const shortcut_spec& s)
     {
-      optional<fs::path> p (shortcut_writer::location (s, c));
+      optional<fs::path> p (shortcut_writer::location (s));
 
       bool r (false);
 
@@ -66,7 +60,7 @@ namespace launcher
         shortcut_spec o (s);
         o.name = n;
 
-        optional<fs::path> l (shortcut_writer::location (o, c));
+        optional<fs::path> l (shortcut_writer::location (o));
 
         if (!l || l == p)
           continue;
@@ -212,43 +206,34 @@ namespace launcher
 
     for (const shortcut_spec& s : ss)
     {
-      for (shortcut_scope c : scopes)
+      try
       {
-        if (!shortcut_writer::supported (c))
-          continue;
+        if (retire (s))
+          LOG_INFO (logger (), "removed stale menu shortcut for {}", s.name);
+      }
+      catch (const exception& e)
+      {
+        LOG_WARNING (logger (),
+                     "failed to remove stale menu shortcut for {}: {}",
+                     s.name,
+                     e.what ());
+      }
 
-        try
-        {
-          if (retire (s, c))
-            LOG_INFO (logger (),
-                      "removed stale {} shortcut for {}", to_string (c), s.name);
-        }
-        catch (const exception& e)
-        {
-          LOG_WARNING (logger (),
-                       "failed to remove stale {} shortcut for {}: {}",
-                       to_string (c),
-                       s.name,
-                       e.what ());
-        }
-
-        try
-        {
-          if (shortcut_writer::write (s, c))
-            LOG_INFO (logger (),
-                      "updated {} shortcut for {}", to_string (c), s.name);
-          else
-            LOG_TRACE_L2 (logger (), "{} shortcut for {} is up to date",
-                          to_string (c),
-                          s.name);
-        }
-        catch (const exception& e)
-        {
-          LOG_WARNING (logger (), "failed to update {} shortcut for {}: {}",
-                       to_string (c),
-                       s.name,
-                       e.what ());
-        }
+      try
+      {
+        if (shortcut_writer::write (s))
+          LOG_INFO (logger (), "updated menu shortcut for {}", s.name);
+        else
+          LOG_TRACE_L2 (logger (),
+                        "menu shortcut for {} is up to date",
+                        s.name);
+      }
+      catch (const exception& e)
+      {
+        LOG_WARNING (logger (),
+                     "failed to update menu shortcut for {}: {}",
+                     s.name,
+                     e.what ());
       }
     }
 

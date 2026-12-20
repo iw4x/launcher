@@ -5,26 +5,14 @@
 
 #include <filesystem>
 #include <string>
-#include <string_view>
 #include <vector>
 
 namespace launcher
 {
   namespace fs = std::filesystem;
 
-  // Shortcut location in the desktop environment.
-  //
-  enum class shortcut_scope
-  {
-    desktop,
-    menu     // Application menu (Start menu on Windows).
-  };
-
-  std::string_view
-  to_string (shortcut_scope) noexcept;
-
-  // Shortcut description, installed by shortcut_writer in the desktop
-  // environment and by steam_shortcuts in the Steam library.
+  // Shortcut description, installed by shortcut_writer in the application
+  // menu and by steam_shortcuts in the Steam library.
   //
   struct shortcut_spec
   {

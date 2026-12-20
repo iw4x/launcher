@@ -247,47 +247,30 @@ namespace launcher
     }
   }
 
-  bool shortcut_writer::
-  supported (shortcut_scope) noexcept
-  {
-    return true;
-  }
-
   optional<fs::path> shortcut_writer::
-  directory (shortcut_scope s)
+  directory ()
   {
-    switch (s)
-    {
-      case shortcut_scope::desktop:
-        return known_folder (FOLDERID_Desktop);
-
-      case shortcut_scope::menu:
-      {
-        if (optional<fs::path> d = known_folder (FOLDERID_Programs))
-          return *d / "IW4x";
-
-        return nullopt;
-      }
-    }
+    if (optional<fs::path> d = known_folder (FOLDERID_Programs))
+      return *d / "IW4x";
 
     return nullopt;
   }
 
   optional<fs::path> shortcut_writer::
-  location (const shortcut_spec& c, shortcut_scope s)
+  location (const shortcut_spec& c)
   {
-    if (optional<fs::path> d = directory (s))
+    if (optional<fs::path> d = directory ())
       return *d / (c.name + ".lnk");
 
     return nullopt;
   }
 
   bool shortcut_writer::
-  write (const shortcut_spec& c, shortcut_scope s)
+  write (const shortcut_spec& c)
   {
     com_guard com;
 
-    optional<fs::path> p (location (c, s));
+    optional<fs::path> p (location (c));
 
     if (!p)
       return false;
