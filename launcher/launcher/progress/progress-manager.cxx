@@ -116,20 +116,6 @@ namespace launcher
   }
 
   void progress_manager::
-  add_log (std::string m)
-  {
-    int r (log_buffer_.load (std::memory_order_relaxed));
-    int w ((r + 1) % 2);
-
-    log_buffers_ [w].push_back (std::move (m));
-
-    if (log_buffers_ [w].size () > progress_renderer::max_log_messages)
-      log_buffers_ [w].erase (log_buffers_ [w].begin ());
-
-    log_buffer_.store (w, std::memory_order_release);
-  }
-
-  void progress_manager::
   show_dialog (std::string title, std::string message)
   {
     asio::post (dialog_strand_,
@@ -271,9 +257,6 @@ namespace launcher
       std::memory_order_relaxed);
     ctx.total_count = overall_metrics_.total_items.load (
       std::memory_order_relaxed);
-
-    int lr (log_buffer_.load (std::memory_order_acquire));
-    ctx.log_messages = log_buffers_[lr];
 
     ctx.dialog_visible = dialog_visible_.load (std::memory_order_acquire);
     if (ctx.dialog_visible)

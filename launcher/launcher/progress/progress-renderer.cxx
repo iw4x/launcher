@@ -87,30 +87,6 @@ namespace launcher
     });
   }
 
-  ftxui::Element progress_renderer::
-  render_logs (const std::vector<std::string>& msgs)
-  {
-    if (msgs.empty ())
-      return text ("");
-
-    Elements es;
-    es.reserve (msgs.size ());
-
-    for (const auto& m: msgs)
-      es.push_back (text (m));
-
-    return vbox (std::move (es));
-  }
-
-  ftxui::Element progress_renderer::
-  render_status (const std::string& s)
-  {
-    if (s.empty ())
-      return text ("");
-
-    return text (s) | bold | color (Color::Green);
-  }
-
   progress_renderer::
   progress_renderer ()
       : screen_ (ftxui::ScreenInteractive::Fullscreen ())
@@ -208,41 +184,33 @@ namespace launcher
 
       Elements es;
 
-      if (c.items.empty () && !c.log_messages.empty ())
+      std::size_t n (c.completed_count);
+      std::size_t max (std::min (c.items.size (),
+                                 static_cast<std::size_t> (ah)));
+
+      for (std::size_t i (0); i < max; ++i)
       {
-        for (const auto& m : c.log_messages)
-          es.push_back (text (m));
+        const auto& item (c.items[i]);
+        ++n;
+
+        std::ostringstream l;
+        l << "[" << std::setw (2) << n << "/"
+          << std::setw (2) << c.total_count << "] "
+          << std::left << std::setw (45) << item.label;
+
+        es.push_back (render_item (
+          l.str (),
+          item.snapshot,
+          default_bar_width,
+          c.frame));
       }
-      else
+
+      if (max < c.items.size ())
       {
-        std::size_t n (c.completed_count);
-        std::size_t max (std::min (c.items.size (),
-                                   static_cast<std::size_t> (ah)));
-
-        for (std::size_t i (0); i < max; ++i)
-        {
-          const auto& item (c.items[i]);
-          ++n;
-
-          std::ostringstream l;
-          l << "[" << std::setw (2) << n << "/"
-            << std::setw (2) << c.total_count << "] "
-            << std::left << std::setw (45) << item.label;
-
-          es.push_back (render_item (
-            l.str (),
-            item.snapshot,
-            default_bar_width,
-            c.frame));
-        }
-
-        if (max < c.items.size ())
-        {
-          std::size_t k (c.items.size () - max);
-          std::ostringstream s;
-          s << "... (" << k << " more files not shown)";
-          es.push_back (text (s.str ()) | dim);
-        }
+        std::size_t k (c.items.size () - max);
+        std::ostringstream s;
+        s << "... (" << k << " more files not shown)";
+        es.push_back (text (s.str ()) | dim);
       }
 
       Elements bottom_es;

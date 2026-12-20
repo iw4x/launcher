@@ -37,7 +37,6 @@ namespace launcher
   {
     std::vector<progress_item> items;
     progress_snapshot overall;
-    std::vector<std::string> log_messages;
     std::size_t completed_count {0};
     std::size_t total_count {0};
     unsigned frame {0};
@@ -58,7 +57,6 @@ namespace launcher
   {
   public:
     static constexpr int default_bar_width = 15;
-    static constexpr std::size_t max_log_messages = 5;
 
     static ftxui::Element render_item (const std::string& label,
                                        const progress_snapshot& snapshot,
@@ -69,10 +67,6 @@ namespace launcher
                                           std::size_t total,
                                           const progress_snapshot& overall,
                                           unsigned frame = 0);
-
-    static ftxui::Element render_logs (const std::vector<std::string>& messages);
-
-    static ftxui::Element render_status (const std::string& status);
 
     progress_renderer ();
     ~progress_renderer ();

@@ -63,12 +63,6 @@ namespace launcher
                      std::uint64_t current_bytes,
                      std::uint64_t total_bytes);
 
-    // Add the message to the lines shown below the progress bars (see
-    // progress_manager::add_log()).
-    //
-    void
-    add_log (std::string message);
-
     // Show the message in a box over the progress, which we use for what the
     // user has to notice.
     //
@@ -78,44 +72,7 @@ namespace launcher
     void
     hide_dialog ();
 
-    manager_type&
-    manager () noexcept;
-
-    const manager_type&
-    manager () const noexcept;
-
   private:
     manager_type manager_;
   };
-
-  // Return the progress of the metrics as text, leaving out what isn't
-  // known yet (e.g., "1.5 MiB / 3.0 MiB (50.0%) @ 512.0 KiB/s, ETA 3s").
-  //
-  std::string
-  format_progress (const progress_metrics& metrics);
-
-  // Return the size with a binary prefix (e.g., "1.5 MiB").
-  //
-  std::string
-  format_bytes (std::uint64_t bytes);
-
-  // Return the speed with a binary prefix (e.g., "2.5 MiB/s").
-  //
-  std::string
-  format_speed (float bytes_per_sec);
-
-  // Return the duration in its two largest units, leaving out a zero second
-  // unit (e.g., "45s", "1m 30s", "2h").
-  //
-  std::string
-  format_duration (int seconds);
-
-  // Return the progress bar of the ratio, with the width between the
-  // brackets (e.g., "[===>    ]"). The indeterminate bar has its marker in
-  // the middle.
-  //
-  std::string
-  format_progress_bar (float progress_ratio,
-                       int width = 40,
-                       bool indeterminate = false);
 }

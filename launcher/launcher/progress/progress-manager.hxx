@@ -57,12 +57,6 @@ namespace launcher
       return tracker_;
     }
 
-    const progress_tracker&
-    tracker () const noexcept
-    {
-      return tracker_;
-    }
-
     progress_snapshot
     snapshot () const
     {
@@ -114,12 +108,6 @@ namespace launcher
     void
     remove_entry (std::shared_ptr<progress_entry> entry);
 
-    // Add a message to the log lines, which keeps the last
-    // progress_renderer::max_log_messages.
-    //
-    void
-    add_log (std::string message);
-
     // Show the message in a box over the progress.
     //
     void
@@ -128,26 +116,10 @@ namespace launcher
     void
     hide_dialog ();
 
-    asio::io_context&
-    io_context () noexcept
-    {
-      return ioc_;
-    }
-
     bool
     running () const noexcept
     {
       return running_.load (std::memory_order_relaxed);
-    }
-
-    // Return the current entries. Note that add_entry() and remove_entry()
-    // only change them once their work runs on the io_context.
-    //
-    std::vector<std::shared_ptr<progress_entry>>
-    entries () const
-    {
-      int r (entries_buffer_.load (std::memory_order_acquire));
-      return entries_buffers_ [r];
     }
 
   private:
@@ -172,9 +144,6 @@ namespace launcher
 
     std::atomic<std::uint64_t> cumulative_completed_bytes_ {0};
     std::atomic<std::uint64_t> cumulative_total_bytes_ {0};
-
-    std::vector<std::string> log_buffers_[2];
-    std::atomic<int> log_buffer_ {0};
 
     std::atomic<bool> dialog_visible_ {false};
     std::string dialog_title_;
