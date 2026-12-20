@@ -3,10 +3,7 @@
 
 #include <launcher/manifest/manifest.hxx>
 
-#include <boost/asio/co_spawn.hpp>
-#include <boost/asio/use_awaitable.hpp>
 #include <boost/json/parse.hpp>
-#include <boost/json/serialize.hpp>
 #include <boost/json/value_to.hpp>
 
 #include <stdexcept>
@@ -14,12 +11,6 @@
 
 namespace launcher
 {
-  std::string hash::
-  string () const
-  {
-    return value;
-  }
-
   manifest::
   manifest (const std::string& json_str, manifest_format k)
     : kind (k)
@@ -49,53 +40,6 @@ namespace launcher
     }
   }
 
-  manifest::
-  manifest (const json::value& jv, manifest_format k)
-    : kind (k)
-  {
-    try
-    {
-      if (!jv.is_object ())
-        throw std::invalid_argument ("manifest JSON must be an object");
-
-      const json::object& obj (jv.as_object ());
-
-      switch (kind)
-      {
-      case manifest_format::update:
-        parse_update (obj);
-        break;
-      case manifest_format::dlc:
-        parse_dlc (obj);
-        break;
-      }
-    }
-    catch (const std::exception& e)
-    {
-      throw std::runtime_error (std::string ("failed to parse manifest: ") + e.what ());
-    }
-  }
-
-  std::string manifest::
-  string () const
-  {
-    return json::serialize (json ());
-  }
-
-  json::value manifest::
-  json () const
-  {
-    switch (kind)
-    {
-      case manifest_format::update:
-        return serialize_update ();
-      case manifest_format::dlc:
-        return serialize_dlc ();
-    }
-
-    return json::object ();
-  }
-
   void manifest::
   link_files ()
   {
@@ -113,12 +57,6 @@ namespace launcher
         }
       }
     }
-  }
-
-  bool manifest::
-  validate () const
-  {
-    return true;
   }
 
   void manifest::
@@ -235,111 +173,5 @@ namespace launcher
           files.push_back (std::move (file));
       }
     }
-  }
-
-  json::object manifest::
-  serialize_update () const
-  {
-    json::object obj;
-
-    if (!archives.empty ())
-    {
-      json::array archives_arr;
-
-      for (const auto& archive : archives)
-      {
-        json::object ao;
-
-        if (!archive.hash.empty ())
-          ao["blake3"] = archive.hash.value;
-
-        ao["size"] = archive.size;
-
-        if (!archive.name.empty ())
-          ao["name"] = archive.name;
-
-        if (!archive.url.empty ())
-          ao["url"] = archive.url;
-
-        archives_arr.push_back (std::move (ao));
-      }
-
-      obj["archives"] = std::move (archives_arr);
-    }
-
-    if (!files.empty ())
-    {
-      json::array files_arr;
-
-      for (const auto& file : files)
-      {
-        json::object fo;
-
-        if (!file.hash.empty ())
-          fo["blake3"] = file.hash.value;
-
-        fo["size"] = file.size;
-
-        if (!file.path.empty ())
-          fo["path"] = file.path;
-
-        if (file.asset_name)
-          fo["asset_name"] = *file.asset_name;
-
-        if (file.archive_name)
-          fo["archive"] = *file.archive_name;
-
-        files_arr.push_back (std::move (fo));
-      }
-
-      obj["files"] = std::move (files_arr);
-    }
-
-    return obj;
-  }
-
-  json::object manifest::
-  serialize_dlc () const
-  {
-    json::object obj;
-
-    if (!files.empty ())
-    {
-      json::array files_arr;
-
-      for (const auto& file : files)
-      {
-        json::object fo;
-
-        if (!file.hash.empty ())
-          fo["blake3"] = file.hash.value;
-
-        fo["size"] = file.size;
-
-        if (!file.path.empty ())
-          fo["path"] = file.path;
-
-        if (file.asset_name)
-          fo["asset_name"] = *file.asset_name;
-
-        files_arr.push_back (std::move (fo));
-      }
-
-      obj["files"] = std::move (files_arr);
-    }
-
-    return obj;
-  }
-
-  asio::awaitable<manifest> manifest::
-  parse_async (std::string json_str, manifest_format k)
-  {
-    co_return manifest (json_str, k);
-  }
-
-  asio::awaitable<bool> manifest::
-  validate_async () const
-  {
-    co_return validate ();
   }
 }

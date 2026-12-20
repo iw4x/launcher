@@ -17,40 +17,13 @@ namespace launcher
   namespace fs = std::filesystem;
   namespace asio = boost::asio;
 
-  // Manifest loading and the mapping of its paths to the installation.
+  // Mapping of the manifest paths to the installation.
   //
   class manifest_coordinator
   {
   public:
-    using manifest_type = manifest;
     using file_type = manifest_file;
     using archive_type = manifest_archive;
-
-    // Parse the manifest JSON and link its files to their archives. Throw
-    // std::runtime_error if the string is empty and the manifest parsing
-    // exceptions if it is invalid.
-    //
-    static manifest_type
-    parse (const std::string& json_str,
-           manifest_format kind = manifest_format::update);
-
-    // As above but read the manifest from the file.
-    //
-    static manifest_type
-    load (const fs::path& file,
-          manifest_format kind = manifest_format::update);
-
-    // Write the manifest JSON to the file, creating its directory if
-    // necessary. Throw std::runtime_error on failures.
-    //
-    static void
-    save (const manifest_type& m,
-          const fs::path& file);
-
-    // Validate the manifest (see manifest::validate()).
-    //
-    static bool
-    validate (const manifest_type& m);
 
     // Return the path in the installation that the manifest file goes to.
     // We map the paths of earlier manifests and the bare file names to the
@@ -74,14 +47,5 @@ namespace launcher
     extract_archive (archive_type archive,
                      fs::path archive_path,
                      fs::path install_dir);
-
-    // Return the number of files in the manifest, including those in the
-    // archives.
-    //
-    static std::size_t
-    get_file_count (const manifest_type& m);
-
-    static bool
-    is_empty (const manifest_type& m);
   };
 }

@@ -10,43 +10,24 @@
 #include <optional>
 #include <cstdint>
 #include <utility>
-#include <ostream>
 #include <stdexcept>
 
-#include <boost/asio/awaitable.hpp>
 #include <boost/json/value.hpp>
 
 namespace launcher
 {
-  namespace asio = boost::asio;
   namespace json = boost::json;
 
   // Hash value in hex, as in the manifest.
   //
   struct hash
   {
-    hash_algorithm algorithm;
     std::string value;
 
-    hash () : algorithm (hash_algorithm::blake3) {}
-
-    hash (hash_algorithm a, std::string v)
-      : algorithm (a), value (std::move (v)) {}
+    hash () = default;
 
     explicit hash (std::string v)
-      : algorithm (hash_algorithm::blake3), value (std::move (v)) {}
-
-    bool
-    operator== (const hash&) const = default;
-
-    bool
-    empty () const noexcept
-    {
-      return value.empty ();
-    }
-
-    std::string
-    string () const;
+      : value (std::move (v)) {}
   };
 
   // File entry in a manifest.
@@ -62,20 +43,6 @@ namespace launcher
     std::optional<std::string> archive_name; // Archive that contains it.
 
     manifest_file () : size (0) {}
-
-    manifest_file (launcher::hash h,
-                   size_type s,
-                   std::string p,
-                   std::optional<std::string> a = std::nullopt,
-                   std::optional<std::string> ar = std::nullopt)
-      : hash (std::move (h)),
-        size (s),
-        path (std::move (p)),
-        asset_name (std::move (a)),
-        archive_name (std::move (ar)) {}
-
-    bool
-    operator== (const manifest_file&) const = default;
 
     bool
     empty () const noexcept
@@ -94,7 +61,6 @@ namespace launcher
     size_type size;
     std::string name;
     std::string url;
-    compression_type compression;
     std::vector<manifest_file> files;
 
     // Paths of the files in the archive that we don't install.
@@ -107,30 +73,7 @@ namespace launcher
     std::vector<std::pair<std::string, std::string>> rename;
 
     manifest_archive ()
-      : size (0), compression (compression_type::none) {}
-
-    manifest_archive (launcher::hash h,
-                      size_type s,
-                      std::string n,
-                      std::string u = std::string (),
-                      compression_type c = compression_type::none)
-      : hash (std::move (h)),
-        size (s),
-        name (std::move (n)),
-        url (std::move (u)),
-        compression (c) {}
-
-    // Note that the comparison ignores the files, exclusions, and renames.
-    //
-    bool
-    operator== (const manifest_archive& o) const noexcept
-    {
-      return hash == o.hash &&
-             size == o.size &&
-             name == o.name &&
-             url == o.url &&
-             compression == o.compression;
-    }
+      : size (0) {}
 
     bool
     empty () const noexcept
@@ -168,44 +111,10 @@ namespace launcher
     manifest (const std::string& json_str,
               manifest_format k = manifest_format::update);
 
-    explicit
-    manifest (const json::value& jv,
-              manifest_format k = manifest_format::update);
-
-    bool
-    operator== (const manifest&) const = default;
-
-    bool
-    empty () const noexcept
-    {
-      return archives.empty () && files.empty ();
-    }
-
-    std::string
-    string () const;
-
-    json::value
-    json () const;
-
     // Copy each file with an archive name into the files of that archive.
     //
     void
     link_files ();
-
-    // @@ Always returns true.
-    //
-    bool
-    validate () const;
-
-    // As the constructor and validate() but as coroutines. Note that they
-    // don't suspend.
-    //
-    static asio::awaitable<manifest>
-    parse_async (std::string json_str,
-                 manifest_format k = manifest_format::update);
-
-    asio::awaitable<bool>
-    validate_async () const;
 
   private:
     void
@@ -213,23 +122,5 @@ namespace launcher
 
     void
     parse_dlc (const json::object&);
-
-    json::object
-    serialize_update () const;
-
-    json::object
-    serialize_dlc () const;
   };
-
-  inline std::ostream&
-  operator<< (std::ostream& o, const hash& h)
-  {
-    return o << h.string ();
-  }
-
-  inline std::ostream&
-  operator<< (std::ostream& o, const manifest& m)
-  {
-    return o << m.string ();
-  }
 }

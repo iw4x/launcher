@@ -36,7 +36,7 @@ namespace
   {
     cout << indent << "file " << f.path
          << ' ' << f.size
-         << ' ' << (f.hash.empty () ? "-" : f.hash.value);
+         << ' ' << (f.hash.value.empty () ? "-" : f.hash.value);
 
     if (f.asset_name)
       cout << " asset=" << *f.asset_name;
@@ -63,10 +63,6 @@ namespace
 // parse-dlc
 //    As parse but read a DLC manifest.
 //
-// serialize
-//    Read an update manifest from stdin and print it serialized back to
-//    JSON.
-//
 // resolve
 //    Read manifest entries from stdin, one per line, in the following forms
 //    and print where each is installed, relative to the installation
@@ -84,17 +80,16 @@ main (int argc, char* argv[])
   {
     if (c == "parse" || c == "parse-dlc")
     {
-      manifest m (manifest_coordinator::parse (read_input (),
-                                               c == "parse"
-                                               ? manifest_format::update
-                                               : manifest_format::dlc));
+      manifest m (read_input (),
+                  c == "parse" ? manifest_format::update : manifest_format::dlc);
+      m.link_files ();
 
       for (const manifest_archive& a: m.archives)
       {
         cout << "archive " << a.name
              << ' ' << a.size
              << ' ' << (a.url.empty () ? "-" : a.url)
-             << ' ' << (a.hash.empty () ? "-" : a.hash.value) << endl;
+             << ' ' << (a.hash.value.empty () ? "-" : a.hash.value) << endl;
 
         for (const manifest_file& f: a.files)
           print_file (f, "  ");
@@ -102,10 +97,6 @@ main (int argc, char* argv[])
 
       for (const manifest_file& f: m.files)
         print_file (f, "");
-    }
-    else if (c == "serialize")
-    {
-      cout << manifest_coordinator::parse (read_input ()).string () << endl;
     }
     else if (c == "resolve")
     {

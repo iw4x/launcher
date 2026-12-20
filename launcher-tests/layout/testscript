@@ -56,10 +56,6 @@ h = 51f855e8f080df9cbc2a561b6ddaad85e1bbf884ea4b73f3455e8c86202d0422
     file mp_bloc.ff 5 -
     EOO
 
-  : empty
-  :
-  $* parse <:'' 2>'error: manifest JSON is empty' != 0
-
   : not-object
   :
   $* parse <'[]' 2>>EOE != 0
@@ -72,17 +68,6 @@ h = 51f855e8f080df9cbc2a561b6ddaad85e1bbf884ea4b73f3455e8c86202d0422
     /error: failed to parse manifest: .+/
     EOE
 }}
-
-: serialize
-:
-$* serialize <<EOI >>EOO
-  {
-    "archives": [{"name": "a.zip", "url": "u", "size": 1}],
-    "files": [{"path": "b", "size": 2, "archive": "a.zip", "asset_name": "c"}]
-  }
-  EOI
-  {"archives":[{"size":1,"name":"a.zip","url":"u"}],"files":[{"size":2,"path":"b","asset_name":"c","archive":"a.zip"}]}
-  EOO
 
 : resolve
 :

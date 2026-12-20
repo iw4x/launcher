@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 #include <cstdlib>      // exit()
+#include <fstream>
+#include <iterator>
 #include <utility>      // pair
 #include <iostream>
 #include <optional>
@@ -12,7 +14,7 @@
 #include <exception>
 #include <filesystem>
 
-#include <launcher/launcher-manifest.hxx>
+#include <launcher/manifest/manifest.hxx>
 #include <launcher/cache/cache-types.hxx>
 #include <launcher/cache/cache-database.hxx>
 #include <launcher/cache/cache-reconciler.hxx>
@@ -79,6 +81,23 @@ namespace
     }
 
     return "";
+  }
+
+  // Read the update manifest from the file and link its files to their
+  // archives.
+  //
+  manifest
+  load (const string& f)
+  {
+    ifstream is (f);
+
+    if (!is)
+      fail ("unable to read '" + f + "'");
+
+    manifest m (string ((istreambuf_iterator<char> (is)),
+                        istreambuf_iterator<char> ()));
+    m.link_files ();
+    return m;
   }
 }
 
@@ -167,7 +186,7 @@ main (int argc, char* argv[])
 
     if (c == "plan" && n == 4)
     {
-      manifest m (manifest_coordinator::load (as[1]));
+      manifest m (load (as[1]));
       vector<reconcile_item> is (r.plan (m, to_component (as[2]), as[3]));
 
       for (const reconcile_item& i: is)
@@ -211,7 +230,7 @@ main (int argc, char* argv[])
     }
     else if (c == "clean" && n == 3)
     {
-      vector<string> os (r.clean (manifest_coordinator::load (as[1]),
+      vector<string> os (r.clean (load (as[1]),
                                   to_component (as[2])));
       ranges::sort (os);
 

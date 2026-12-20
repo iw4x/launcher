@@ -165,64 +165,6 @@ namespace launcher
     }
   }
 
-  manifest_coordinator::manifest_type manifest_coordinator::
-  parse (const string& s, manifest_format f)
-  {
-    if (s.empty ())
-      throw runtime_error ("manifest JSON is empty");
-
-    manifest_type m (s, f);
-    m.link_files ();
-
-    return m;
-  }
-
-  manifest_coordinator::manifest_type manifest_coordinator::
-  load (const fs::path& f, manifest_format fmt)
-  {
-    if (!fs::exists (f))
-      throw runtime_error ("manifest file does not exist: " + f.string ());
-
-    ifstream is (f);
-    if (!is)
-      throw runtime_error ("failed to open manifest file: " + f.string ());
-
-    string s ((istreambuf_iterator<char> (is)), istreambuf_iterator<char> ());
-
-    return parse (s, fmt);
-  }
-
-  void manifest_coordinator::
-  save (const manifest_type& m, const fs::path& f)
-  {
-    string s (m.string ());
-
-    if (f.has_parent_path ())
-    {
-      error_code ec;
-      fs::create_directories (f.parent_path (), ec);
-
-      if (ec)
-        throw runtime_error ("failed to create manifest directory: " +
-                             ec.message ());
-    }
-
-    ofstream os (f);
-    if (!os)
-      throw runtime_error ("failed to create manifest file: " + f.string ());
-
-    os << s;
-
-    if (!os)
-      throw runtime_error ("failed to write manifest file: " + f.string ());
-  }
-
-  bool manifest_coordinator::
-  validate (const manifest_type& m)
-  {
-    return m.validate ();
-  }
-
   fs::path manifest_coordinator::
   resolve_path (const file_type& f, const fs::path& d)
   {
@@ -428,22 +370,5 @@ namespace launcher
     }
 
     co_return r;
-  }
-
-  size_t manifest_coordinator::
-  get_file_count (const manifest_type& m)
-  {
-    size_t c (m.files.size ());
-
-    for (const auto& a : m.archives)
-      c += a.files.size ();
-
-    return c;
-  }
-
-  bool manifest_coordinator::
-  is_empty (const manifest_type& m)
-  {
-    return m.empty ();
   }
 }
