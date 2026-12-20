@@ -36,9 +36,6 @@ namespace launcher
   //
   // An empty certificate file means the default verify paths.
   //
-  // @@ Nothing reads user_agent or keep_alive (see http_request::normalize()
-  //    for the User-Agent that we send).
-  //
   struct http_client_traits
   {
     std::chrono::milliseconds connect_timeout {30000};
@@ -46,9 +43,7 @@ namespace launcher
     std::uint8_t max_redirects    = 10;
     bool verify_ssl               = false;
     std::string ssl_cert_file;
-    std::string user_agent        = "iw4x-launcher/1.1";
     bool follow_redirects         = true;
-    bool keep_alive               = true;
     std::string proxy_url;
   };
 
@@ -126,22 +121,6 @@ namespace launcher
     asio::awaitable<http_response>
     get (std::string url);
 
-    asio::awaitable<http_response>
-    post (std::string url,
-          std::string body,
-          std::string content_type = "application/json");
-
-    asio::awaitable<http_response>
-    put (std::string url,
-         std::string body,
-         std::string content_type = "application/json");
-
-    asio::awaitable<http_response>
-    delete_ (std::string url);
-
-    asio::awaitable<http_response>
-    head (std::string url);
-
     // Download the URL into the target and return the size of the target.
     //
     // If resume_from is specified, request the remainder of the file
@@ -156,18 +135,6 @@ namespace launcher
               progress_callback progress = nullptr,
               std::optional<std::uint64_t> resume_from = std::nullopt,
               std::uint64_t rate_limit_bytes_per_second = 0);
-
-    http_session&
-    session () noexcept
-    {
-      return session_;
-    }
-
-    const http_session&
-    session () const noexcept
-    {
-      return session_;
-    }
 
   private:
     asio::awaitable<http_response>

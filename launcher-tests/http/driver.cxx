@@ -183,9 +183,6 @@ namespace
 // get <target>
 //    Print the response status and its body, if any.
 //
-// post <target> <body>
-//    As get but send a POST request with the body.
-//
 // download <target> [<offset>]
 //    Download the target into the download file in the current working
 //    directory, resuming at the offset if specified. Print the number of
@@ -212,21 +209,9 @@ main (int argc, char* argv[])
 
   auto perform = [&c, &as, &u, &hc] () -> asio::awaitable<string>
   {
-    if (c == "get" || c == "post")
+    if (c == "get")
     {
-      // Note that GCC 14 crashes on co_await in a conditional expression as
-      // well as on a conditional expression in the operand of co_await,
-      // which is why we prepare the body beforehand.
-      //
-      http_response rs;
-
-      if (c == "get")
-        rs = co_await hc.get (u);
-      else
-      {
-        string b (as.size () == 3 ? as[2] : "");
-        rs = co_await hc.post (u, move (b));
-      }
+      http_response rs (co_await hc.get (u));
 
       co_return "status " + to_string (rs.status_code ()) +
                 (rs.body ? "\nbody " + *rs.body : "");

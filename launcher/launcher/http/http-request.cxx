@@ -14,30 +14,6 @@ namespace launcher
   {
   }
 
-  http_request::http_request (http_method m,
-                              string u,
-                              http_headers h,
-                              http_version v)
-    : method (m),
-      url (move (u)),
-      version (v),
-      headers (move (h))
-  {
-  }
-
-  http_request::http_request (http_method m,
-                              string u,
-                              http_headers h,
-                              string b,
-                              http_version v)
-    : method (m),
-      url (move (u)),
-      version (v),
-      headers (move (h)),
-      body (move (b))
-  {
-  }
-
   string
   http_request::target () const
   {
@@ -78,12 +54,5 @@ namespace launcher
 
     if (!has_header ("User-Agent"))
       set_header ("User-Agent", "IW4x-Launcher/1.1");
-  }
-
-  ostream&
-  operator << (ostream& o, const http_request& r)
-  {
-    o << to_string (r.method) << ' ' << r.url << ' ' << r.version;
-    return o;
   }
 }

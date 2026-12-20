@@ -528,42 +528,6 @@ namespace launcher
   }
 
   asio::awaitable<http_response> http_client::
-  post (string u, string b, string ct)
-  {
-    http_request rq (http_method::post, u);
-    rq.set_content_type (ct);
-    rq.set_body (b);
-    rq.normalize ();
-    co_return co_await request (rq);
-  }
-
-  asio::awaitable<http_response> http_client::
-  put (string u, string b, string ct)
-  {
-    http_request rq (http_method::put, u);
-    rq.set_content_type (ct);
-    rq.set_body (b);
-    rq.normalize ();
-    co_return co_await request (rq);
-  }
-
-  asio::awaitable<http_response> http_client::
-  delete_ (string u)
-  {
-    http_request rq (http_method::delete_, u);
-    rq.normalize ();
-    co_return co_await request (rq);
-  }
-
-  asio::awaitable<http_response> http_client::
-  head (string u)
-  {
-    http_request rq (http_method::head, u);
-    rq.normalize ();
-    co_return co_await request (rq);
-  }
-
-  asio::awaitable<http_response> http_client::
   request (http_request rq)
   {
     validate_proxy_url (session_.traits ().proxy_url);

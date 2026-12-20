@@ -219,7 +219,6 @@ namespace launcher
   github_api (asio::io_context& c)
     : ioc_ (c)
   {
-    traits_.user_agent = traits_type::user_agent ();
   }
 
   void github_api::

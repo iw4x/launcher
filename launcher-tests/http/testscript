@@ -45,19 +45,6 @@
     > GET /file
     EOO
 
-  : see-other
-  : Test changing POST to GET on 303 See Other
-  :
-  $* post /form data <<EOI >>EOO
-    /form 303 /result
-    /result 200 done
-    EOI
-    status 200
-    body done
-    > POST /form
-    > GET /result
-    EOO
-
   : loop
   : Test giving up on a redirect loop
   :

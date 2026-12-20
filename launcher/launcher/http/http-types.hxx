@@ -31,15 +31,6 @@ namespace launcher
     patch
   };
 
-  std::string
-  to_string (http_method);
-
-  http_method
-  to_http_method (const std::string&);
-
-  std::ostream&
-  operator << (std::ostream& o, http_method m);
-
   // HTTP status code.
   //
   enum class http_status : std::uint16_t
@@ -120,9 +111,6 @@ namespace launcher
   std::string
   to_string (http_status);
 
-  std::ostream&
-  operator << (std::ostream& o, http_status s);
-
   // HTTP header field.
   //
   struct http_field
@@ -132,15 +120,6 @@ namespace launcher
 
     http_field () = default;
     http_field (std::string n, std::string v);
-
-    bool
-    empty () const noexcept
-    {
-      return name.empty () && value.empty ();
-    }
-
-    bool
-    operator== (const http_field&) const = default;
   };
 
   // HTTP header fields in the order that they were added.
@@ -151,11 +130,6 @@ namespace launcher
   {
     using fields_type = std::vector<http_field>;
     fields_type fields;
-
-    http_headers () = default;
-
-    http_headers (fields_type f)
-      : fields (std::move (f)) {}
 
     // Replace every field with this name with a single one.
     //
@@ -180,43 +154,12 @@ namespace launcher
     void
     remove (const std::string& name);
 
-    void
-    clear () noexcept
-    {
-      fields.clear ();
-    }
-
-    bool
-    empty () const noexcept
-    {
-      return fields.empty ();
-    }
-
-    std::size_t
-    size () const noexcept
-    {
-      return fields.size ();
-    }
-
-    using iterator = fields_type::iterator;
     using const_iterator = fields_type::const_iterator;
-
-    iterator
-    begin () noexcept
-    {
-      return fields.begin ();
-    }
 
     const_iterator
     begin () const noexcept
     {
       return fields.begin ();
-    }
-
-    iterator
-    end () noexcept
-    {
-      return fields.end ();
     }
 
     const_iterator
@@ -225,11 +168,6 @@ namespace launcher
       return fields.end ();
     }
   };
-
-  // Note that the comparison is exact, including the order and the case.
-  //
-  bool
-  operator== (const http_headers& x, const http_headers& y) noexcept;
 
   // HTTP version.
   //
@@ -245,13 +183,7 @@ namespace launcher
 
     auto
     operator<=> (const http_version&) const noexcept = default;
-
-    std::string
-    string () const;
   };
-
-  std::ostream&
-  operator << (std::ostream& o, const http_version& v);
 
   // Error status in the response to a request that otherwise succeeded, for
   // example, 416 to a download that we resume. The status is available

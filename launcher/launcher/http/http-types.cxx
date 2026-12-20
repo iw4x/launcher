@@ -5,60 +5,12 @@
 
 #include <stdexcept>
 #include <algorithm>
-#include <sstream>
 #include <cctype>
 
 using namespace std;
 
 namespace launcher
 {
-  // http_method
-  //
-  string
-  to_string (http_method m)
-  {
-    switch (m)
-    {
-      case http_method::get:     return "GET";
-      case http_method::head:    return "HEAD";
-      case http_method::post:    return "POST";
-      case http_method::put:     return "PUT";
-      case http_method::delete_: return "DELETE";
-      case http_method::connect: return "CONNECT";
-      case http_method::options: return "OPTIONS";
-      case http_method::trace:   return "TRACE";
-      case http_method::patch:   return "PATCH";
-    }
-    return "GET";
-  }
-
-  http_method
-  to_http_method (const string& s)
-  {
-    string upper;
-    upper.reserve (s.size ());
-    transform (s.begin (), s.end (), back_inserter (upper),
-              [] (unsigned char c) { return toupper (c); });
-
-    if (upper == "GET")     return http_method::get;
-    if (upper == "HEAD")    return http_method::head;
-    if (upper == "POST")    return http_method::post;
-    if (upper == "PUT")     return http_method::put;
-    if (upper == "DELETE")  return http_method::delete_;
-    if (upper == "CONNECT") return http_method::connect;
-    if (upper == "OPTIONS") return http_method::options;
-    if (upper == "TRACE")   return http_method::trace;
-    if (upper == "PATCH")   return http_method::patch;
-
-    throw invalid_argument ("invalid HTTP method: " + s);
-  }
-
-  std::ostream&
-  operator<< (std::ostream& o, http_method m)
-  {
-    return o << to_string (m);
-  }
-
   // http_status
   //
   string
@@ -141,28 +93,6 @@ namespace launcher
     return "Unknown";
   }
 
-  std::ostream&
-  operator<< (std::ostream& o, http_status s)
-  {
-    return o << static_cast<std::uint16_t> (s);
-  }
-
-  // http_version
-  //
-  string
-  http_version::string () const
-  {
-    ostringstream os;
-    os << "HTTP/" << static_cast<unsigned> (major) << '.' << static_cast<unsigned> (minor);
-    return os.str ();
-  }
-
-  std::ostream&
-  operator<< (std::ostream& o, const http_version& v)
-  {
-    return o << v.string ();
-  }
-
   // http_field
   //
   http_field::
@@ -224,12 +154,6 @@ namespace launcher
       return true;
     };
     fields.erase (std::remove_if (fields.begin (), fields.end (), match), fields.end ());
-  }
-
-  bool
-  operator== (const http_headers& x, const http_headers& y) noexcept
-  {
-    return x.fields == y.fields;
   }
 
   // http_status_error
