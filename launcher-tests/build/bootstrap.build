@@ -6,4 +6,5 @@ project = launcher-tests
 using version
 using config
 using test
+using install
 using dist

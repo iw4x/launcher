@@ -8,3 +8,7 @@
 # (see build/root.build).
 #
 ./: {*/ -build/ -glibc/ -launcher/}: include = (!$installed)
+
+# Don't install tests.
+#
+./: install = false
